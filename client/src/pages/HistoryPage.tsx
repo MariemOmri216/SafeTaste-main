@@ -2,9 +2,13 @@ import React from "react";
 import { Link } from "wouter";
 import { useScanHistory } from "@/hooks/use-scan";
 import { useProfile } from "@/hooks/use-profile";
+import { useRecipes } from "@/hooks/use-recipes";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { IngredientDiagram } from "@/components/food/IngredientDiagram";
+import { RecipePhoto } from "@/components/food/RecipePhoto";
+import { SAMPLE_RECIPE_IDEAS } from "@/data/sample-recipes";
 import {
   AlertCircle,
   AlertTriangle,
@@ -26,7 +30,7 @@ const SAMPLE_REPORTS = [
     alt: "A colorful grain bowl with greens and vegetables",
     ingredients: ["Grains", "Avocado", "Leafy greens", "Tomato"],
     note: "Dressings and toppings may contain ingredients that cannot be confirmed from a photo.",
-    recipe: "Warm grain bowl with roasted vegetables",
+    recipe: "Warm garden grain bowl",
   },
   {
     name: "Market-fresh salad",
@@ -34,7 +38,7 @@ const SAMPLE_REPORTS = [
     alt: "A fresh salad with vegetables and greens",
     ingredients: ["Leafy greens", "Tomatoes", "Vegetables", "Dressing"],
     note: "Check the dressing and any toppings for ingredients relevant to your profile.",
-    recipe: "Citrus-herb salad with a simple homemade dressing",
+    recipe: "Market salad with citrus herbs",
   },
   {
     name: "Vegetable pizza",
@@ -42,7 +46,7 @@ const SAMPLE_REPORTS = [
     alt: "A freshly baked pizza topped with vegetables",
     ingredients: ["Wheat crust", "Tomato", "Cheese", "Vegetable toppings"],
     note: "This example includes common allergens; verify the recipe and cross-contact details.",
-    recipe: "Roasted vegetable flatbread with a verified crust",
+    recipe: "Roasted vegetable pizza",
   },
 ];
 
@@ -67,6 +71,7 @@ function getRiskStyle(level: string | null) {
 export function HistoryPage() {
   const { data: history, isLoading, isError } = useScanHistory();
   const { data: profile, isLoading: isProfileLoading, isError: isProfileError } = useProfile();
+  const { data: recipes, isError: isRecipesError } = useRecipes();
 
   if (isLoading) {
     return (
@@ -221,16 +226,10 @@ export function HistoryPage() {
                     </p>
                     {scan.ingredients?.length ? (
                       <div className="mt-4">
-                        <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                          Detected ingredients
-                        </h4>
-                        <div className="flex flex-wrap gap-1.5">
-                          {scan.ingredients.map((ingredient) => (
-                            <Badge key={ingredient} variant="secondary" className="rounded-md font-normal">
-                              {ingredient}
-                            </Badge>
-                          ))}
-                        </div>
+                        <IngredientDiagram
+                          title={scan.detectedDish || "Analyzed dish"}
+                          ingredients={scan.ingredients}
+                        />
                       </div>
                     ) : null}
                     {scan.recommendation && (
@@ -274,6 +273,39 @@ export function HistoryPage() {
         )}
       </section>
 
+      {isRecipesError ? (
+        <div role="alert" className="rounded-xl border border-danger/20 bg-danger/5 p-4 text-sm text-danger">
+          Saved recipe ideas couldn’t be loaded.
+        </div>
+      ) : recipes && recipes.length > 0 ? (
+        <section>
+          <div className="mb-4 flex items-end justify-between gap-4">
+            <div>
+              <p className="text-sm font-semibold text-primary">FROM YOUR INGREDIENTS</p>
+              <h2 className="mt-1 text-2xl font-semibold">Saved recipe ideas</h2>
+            </div>
+            <Button asChild variant="outline" size="sm" className="rounded-lg">
+              <Link href="/recipes">See all recipes</Link>
+            </Button>
+          </div>
+          <div className="grid gap-5 md:grid-cols-2">
+            {recipes.slice(0, 3).map((recipe) => (
+              <Card key={recipe.id} className="overflow-hidden rounded-2xl">
+                <RecipePhoto name={recipe.name} ingredients={recipe.ingredients} className="h-44" />
+                <div className="space-y-4 p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <h3 className="text-lg font-semibold">{recipe.name}</h3>
+                    {recipe.prepTime && <Badge variant="secondary" className="shrink-0 rounded-full">{recipe.prepTime}</Badge>}
+                  </div>
+                  <IngredientDiagram title={recipe.name} ingredients={recipe.ingredients} />
+                  <p className="line-clamp-3 text-sm leading-relaxed text-muted-foreground">{recipe.instructions}</p>
+                </div>
+              </Card>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
       <section>
         <div className="mb-4">
           <p className="text-sm font-semibold text-primary">EXAMPLE CONTENT</p>
@@ -283,7 +315,9 @@ export function HistoryPage() {
           These stock-photo examples are illustrative only. They were not scanned or analyzed by AI, are not checked against your profile, and are separate from your saved scans.
         </div>
         <div className="grid gap-5 md:grid-cols-2">
-          {SAMPLE_REPORTS.map((sample) => (
+          {SAMPLE_REPORTS.map((sample) => {
+            const recipe = SAMPLE_RECIPE_IDEAS.find((idea) => idea.name === sample.recipe);
+            return (
             <Card key={sample.name} className="overflow-hidden rounded-2xl">
               <div className="relative">
                 <div className="absolute inset-0 flex items-center justify-center bg-secondary text-muted-foreground" aria-hidden="true">
@@ -305,30 +339,34 @@ export function HistoryPage() {
               </div>
               <div className="p-5">
                 <h3 className="text-lg font-semibold">{sample.name}</h3>
-                <h4 className="mt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Illustrative ingredients</h4>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {sample.ingredients.map((ingredient) => (
-                    <Badge key={ingredient} variant="secondary" className="rounded-md font-normal">
-                      {ingredient}
-                    </Badge>
-                  ))}
+                <div className="mt-4">
+                  <IngredientDiagram title={sample.name} ingredients={sample.ingredients} />
                 </div>
                 <div className="mt-4 flex items-start gap-2 rounded-xl border border-caution/20 bg-caution/5 p-3 text-sm leading-relaxed">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-caution" />
                   <p>{sample.note}</p>
                 </div>
                 <div className="mt-4 border-t border-border pt-4">
-                  <h4 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    <CheckCircle2 className="h-4 w-4 text-primary" /> Sample recipe idea
-                  </h4>
-                  <p className="mt-1.5 text-sm">{sample.recipe}</p>
+                  {recipe && (
+                    <>
+                      <RecipePhoto name={recipe.name} ingredients={recipe.ingredients} className="mb-3 h-36 rounded-xl" />
+                      <h4 className="flex items-center gap-2 text-sm font-semibold">
+                        <CheckCircle2 className="h-4 w-4 text-primary" /> {recipe.name}
+                      </h4>
+                      <div className="mt-3">
+                        <IngredientDiagram title={recipe.name} ingredients={recipe.ingredients} />
+                      </div>
+                      <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{recipe.instructions}</p>
+                    </>
+                  )}
                   <p className="mt-1 text-xs text-muted-foreground">
                     General inspiration only—not tailored to your saved allergies or preferences.
                   </p>
                 </div>
               </div>
             </Card>
-          ))}
+          );
+          })}
         </div>
       </section>
 

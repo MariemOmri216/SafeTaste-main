@@ -22,7 +22,9 @@ Newly analyzed food photos are stored outside the database in the private
 scan. Set `SCAN_IMAGE_DIR` to use a different storage directory. Older scans
 created before photo storage was enabled remain in history without an original
 photo. The sample reports shown in history are illustrative examples, not real
-scans or personalized safety assessments.
+scans or personalized safety assessments. Recipe-photo examples and ingredient
+maps are also visual aids only; they do not verify ingredients or guarantee an
+exact match to a generated recipe. Sample recipe ideas are not personalized.
 
 AI-powered scanning, recipes, chat, image generation, and audio features require
 an OpenAI-compatible API key. Set `OPENAI_API_KEY` before starting the server.
