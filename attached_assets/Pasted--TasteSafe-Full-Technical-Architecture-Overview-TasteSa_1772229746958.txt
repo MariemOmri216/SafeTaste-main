@@ -1,0 +1,489 @@
+🧠 TasteSafe – Full Technical Architecture Overview
+
+TasteSafe is a real-time AI-powered food intelligence platform combining:
+
+Computer Vision
+
+Allergen risk detection
+
+Contextual cultural knowledge
+
+AI recipe generation
+
+Sustainability scoring
+
+The system is built as a mobile-first distributed architecture with scalable AI services.
+
+🖥️ FRONTEND ARCHITECTURE
+🎯 Objective
+
+Deliver a real-time, fluid, low-latency experience that feels intelligent and trustworthy while handling:
+
+Live camera input
+
+Dynamic overlays
+
+Safety alerts
+
+AI-generated content
+
+Offline mode
+
+1️⃣ Technology Stack
+Mobile App
+
+React Native (Expo) or Flutter
+
+TypeScript
+
+Zustand or Redux Toolkit (state management)
+
+React Query / TanStack Query (server state sync)
+
+Reanimated for smooth micro-interactions
+
+Optional Web Companion:
+
+Next.js (App Router)
+
+TailwindCSS
+
+Progressive Web App support
+
+2️⃣ Core Frontend Modules
+📷 A. Live Scanner Module
+
+Responsibilities:
+
+Access device camera
+
+Stream frames efficiently
+
+Compress frames before upload
+
+Display AI overlays
+
+Features:
+
+Real-time bounding boxes
+
+Animated ingredient tags
+
+Safety status ring (green/orange/red)
+
+Confidence score display
+
+Performance Considerations:
+
+Frame throttling (e.g. 1 frame per 800ms)
+
+WebP compression before API call
+
+Optimistic UI (show "Analyzing..." instantly)
+
+👤 B. User Profile & Personalization Engine
+
+Stored locally + synced to backend.
+
+Includes:
+
+Allergies list
+
+Severity level
+
+Medical conditions
+
+Dietary restrictions
+
+Language preference
+
+Country mode (offline packs)
+
+Frontend Logic:
+
+Filter backend responses through profile
+
+Trigger immediate visual alerts
+
+Store user scan history
+
+⚠️ C. Allergen Alert System
+
+UI States:
+
+SAFE → Green minimal confirmation
+
+CAUTION → Amber highlight
+
+DANGER → Full red modal with vibration
+
+Critical UX Rule:
+Alert must appear within 1 second after API response.
+
+Accessibility:
+
+Voice alert option
+
+High contrast mode
+
+Haptic feedback
+
+📚 D. Cultural Card System
+
+Swipeable card component showing:
+
+Dish origin
+
+Traditional context
+
+Eating etiquette
+
+Local tips
+
+Built with:
+
+Dynamic content rendering
+
+Lazy loading
+
+Smooth slide gestures
+
+♻️ E. Anti-Food-Waste Module
+
+Flow:
+
+Scan multiple ingredients
+
+Show detected list
+
+Generate recipes
+
+Display sustainability score
+
+UI includes:
+
+Carbon impact visualization
+
+Expiry urgency meter
+
+“Cook Now” CTA
+
+3️⃣ Offline Mode
+
+Downloaded country packs contain:
+
+Common dishes
+
+Verified allergen database
+
+Basic cultural etiquette
+
+Compressed image embeddings
+
+Stored via:
+
+SQLite or MMKV
+
+IndexedDB for web
+
+4️⃣ Security (Frontend)
+
+JWT stored securely
+
+Secure storage for sensitive data
+
+No medical data exposed in logs
+
+HTTPS only communication
+
+⚙️ BACKEND ARCHITECTURE
+🎯 Objective
+
+Build a modular, scalable AI infrastructure that can:
+
+Process image recognition
+
+Detect allergens reliably
+
+Generate recipes
+
+Deliver contextual cultural data
+
+Scale globally
+
+1️⃣ Infrastructure Overview
+
+Architecture Type:
+Microservices + AI inference layer
+
+Deployment:
+
+AWS / GCP
+
+Dockerized services
+
+Kubernetes orchestration
+
+Core Components:
+
+API Gateway
+
+Vision Service
+
+Allergen Engine
+
+Cultural Knowledge Service
+
+Recipe Generation Service
+
+User Management Service
+
+Analytics & Logging
+
+2️⃣ Vision Processing Pipeline
+Step 1: Image Upload
+
+Frontend sends:
+
+Compressed image
+
+User ID
+
+Location (optional)
+
+Profile ID
+
+Step 2: AI Vision Model
+
+Options:
+
+GPT-4o Vision
+
+Google Gemini Vision
+
+YOLOv8 custom-trained food dataset
+
+Processing:
+
+Object detection
+
+Ingredient inference
+
+Confidence scoring
+
+Output:
+{
+detected_dish,
+ingredients[],
+nutrition_estimate,
+spice_level,
+confidence_score
+}
+
+3️⃣ Allergen Risk Engine (Critical Component)
+
+This is NOT simple string matching.
+
+Engine Logic:
+
+Ingredient normalization
+
+Cross-reference with verified allergen database
+
+Hidden allergen detection (e.g. peanut oil)
+
+Cross-contamination probability scoring
+
+Risk severity calculation based on user profile
+
+Output Example:
+
+{
+risk_level: "HIGH",
+detected_allergens: ["gluten"],
+hidden_risks: ["soy derivative"],
+recommendation: "Avoid this dish"
+}
+
+Database:
+
+Medically verified allergen list
+
+Regional ingredient variations
+
+Oil & sauce hidden allergen patterns
+
+This module must be deterministic and explainable.
+
+4️⃣ Cultural Knowledge Service
+
+Structured database:
+
+Dish:
+
+Country
+
+Origin region
+
+Traditional context
+
+Etiquette notes
+
+Cultural sensitivity flags
+
+Powered by:
+
+Curated dataset
+
+LLM enrichment layer
+
+Periodic validation
+
+5️⃣ Recipe Generation Engine
+
+Input:
+
+List of scanned ingredients
+
+Expiry priority
+
+User dietary restrictions
+
+Local cuisine preference
+
+Processing:
+
+LLM prompt structured
+
+Constraint-based generation
+
+Nutritional balancing
+
+Output:
+
+3 recipes
+
+Prep time
+
+Sustainability score
+
+Minimal additional ingredients
+
+6️⃣ Sustainability Scoring Engine
+
+Calculates:
+
+Estimated carbon impact saved
+
+Food waste avoided
+
+Shelf-life urgency
+
+Ingredient reuse efficiency
+
+Uses:
+
+Public food carbon databases
+
+Internal heuristics
+
+7️⃣ User Service
+
+Handles:
+
+Authentication (JWT / OAuth)
+
+Subscription tier
+
+Scan history
+
+Family profiles
+
+Offline pack entitlement
+
+8️⃣ Database Structure
+
+Relational DB (PostgreSQL):
+
+Tables:
+
+Users
+
+Profiles
+
+Allergies
+
+Scan_History
+
+Dishes
+
+Ingredients
+
+Recipes
+
+Cultural_Notes
+
+AI Embeddings DB:
+
+Vector search for dish similarity
+
+Used to improve recognition
+
+9️⃣ Scalability Strategy
+
+Image processing async queue
+
+CDN for static data
+
+Edge caching for country packs
+
+Rate limiting per subscription tier
+
+🔒 Compliance & Safety
+
+Since this touches health:
+
+GDPR compliant
+
+Data anonymization
+
+Clear medical disclaimer
+
+Allergen DB medically verified
+
+Audit logging for allergen decisions
+
+🚀 System Flow Summary
+
+User scans dish
+
+Image sent to Vision Service
+
+Ingredients extracted
+
+Sent to Allergen Engine
+
+Cultural data appended
+
+Frontend receives structured response
+
+UI renders safety + knowledge overlay
+
+Scan stored in user history
+
+Total expected latency target:
+< 2 seconds
+
+🎯 Why This Architecture Is Strong
+
+Modular and scalable
+
+AI-agnostic (can swap model providers)
+
+Clear separation of safety-critical logic
+
+Offline resilience
+
+Monetization-ready
+
+Enterprise scalable
