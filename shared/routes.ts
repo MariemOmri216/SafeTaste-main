@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { insertProfileSchema, profiles, scanHistory, recipes } from './schema';
+import { insertProfileSchema, profiles, scanHistory, recipes, users } from './schema';
 
 export const errorSchemas = {
   validation: z.object({ message: z.string(), field: z.string().optional() }),
@@ -28,11 +28,41 @@ export const api = {
       },
     },
   },
+  auth: {
+    login: {
+      method: 'POST' as const,
+      path: '/api/auth/login' as const,
+      input: z.object({
+        email: z.string().trim().email().max(254),
+        password: z.string().min(1).max(128),
+      }),
+      responses: {
+        200: z.custom<typeof users.$inferSelect>(),
+        400: errorSchemas.validation,
+        401: errorSchemas.unauthorized,
+      },
+    },
+    register: {
+      method: 'POST' as const,
+      path: '/api/auth/register' as const,
+      input: z.object({
+        email: z.string().trim().email().max(254),
+        password: z.string().min(12).max(128),
+        firstName: z.string().trim().min(1).max(60),
+        lastName: z.string().trim().max(60).optional().default(''),
+      }),
+      responses: {
+        201: z.custom<typeof users.$inferSelect>(),
+        400: errorSchemas.validation,
+        409: errorSchemas.validation,
+      },
+    },
+  },
   scan: {
     analyze: {
       method: 'POST' as const,
       path: '/api/scan/analyze' as const,
-      input: z.object({ imageBase64: z.string() }),
+      input: z.object({ imageBase64: z.string().min(1).max(16_777_216) }),
       responses: {
         200: z.object({
           detectedDish: z.string(),

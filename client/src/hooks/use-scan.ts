@@ -25,7 +25,16 @@ export function useAnalyzeScan() {
       });
       
       if (!res.ok) {
-        throw new Error("Failed to analyze image");
+        let message = `Image analysis failed (${res.status}).`;
+        try {
+          const body: unknown = await res.json();
+          if (body && typeof body === "object" && "message" in body && typeof body.message === "string") {
+            message = body.message;
+          }
+        } catch {
+          // Keep the HTTP status message when the server response isn't JSON.
+        }
+        throw new Error(message);
       }
       
       return api.scan.analyze.responses[200].parse(await res.json());

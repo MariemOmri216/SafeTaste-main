@@ -51,6 +51,18 @@ export default {
           foreground: "hsl(var(--destructive-foreground) / <alpha-value>)",
           border: "var(--destructive-border)",
         },
+        safe: {
+          DEFAULT: "hsl(var(--safe) / <alpha-value>)",
+          foreground: "hsl(var(--safe-foreground) / <alpha-value>)",
+        },
+        caution: {
+          DEFAULT: "hsl(var(--caution) / <alpha-value>)",
+          foreground: "hsl(var(--caution-foreground) / <alpha-value>)",
+        },
+        danger: {
+          DEFAULT: "hsl(var(--danger) / <alpha-value>)",
+          foreground: "hsl(var(--danger-foreground) / <alpha-value>)",
+        },
         ring: "hsl(var(--ring) / <alpha-value>)",
         chart: {
           "1": "hsl(var(--chart-1) / <alpha-value>)",
@@ -84,6 +96,7 @@ export default {
       },
       fontFamily: {
         sans: ["var(--font-sans)"],
+        display: ["var(--font-display)"],
         serif: ["var(--font-serif)"],
         mono: ["var(--font-mono)"],
       },

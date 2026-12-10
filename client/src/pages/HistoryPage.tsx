@@ -1,98 +1,340 @@
 import React from "react";
+import { Link } from "wouter";
 import { useScanHistory } from "@/hooks/use-scan";
+import { useProfile } from "@/hooks/use-profile";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { History, Calendar, AlertTriangle, ShieldCheck, AlertCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  AlertCircle,
+  AlertTriangle,
+  CalendarDays,
+  CheckCircle2,
+  CircleHelp,
+  History,
+  ImageOff,
+  Loader2,
+  ShieldCheck,
+  UserRound,
+} from "lucide-react";
 import { format } from "date-fns";
 
+const SAMPLE_REPORTS = [
+  {
+    name: "Garden grain bowl",
+    image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=900&h=560&fit=crop&auto=format&q=85",
+    alt: "A colorful grain bowl with greens and vegetables",
+    ingredients: ["Grains", "Avocado", "Leafy greens", "Tomato"],
+    note: "Dressings and toppings may contain ingredients that cannot be confirmed from a photo.",
+    recipe: "Warm grain bowl with roasted vegetables",
+  },
+  {
+    name: "Market-fresh salad",
+    image: "https://images.unsplash.com/photo-1490645935967-10de6ba17061?w=900&h=560&fit=crop&auto=format&q=85",
+    alt: "A fresh salad with vegetables and greens",
+    ingredients: ["Leafy greens", "Tomatoes", "Vegetables", "Dressing"],
+    note: "Check the dressing and any toppings for ingredients relevant to your profile.",
+    recipe: "Citrus-herb salad with a simple homemade dressing",
+  },
+  {
+    name: "Vegetable pizza",
+    image: "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=900&h=560&fit=crop&auto=format&q=85",
+    alt: "A freshly baked pizza topped with vegetables",
+    ingredients: ["Wheat crust", "Tomato", "Cheese", "Vegetable toppings"],
+    note: "This example includes common allergens; verify the recipe and cross-contact details.",
+    recipe: "Roasted vegetable flatbread with a verified crust",
+  },
+];
+
+function getRiskIcon(level: string | null) {
+  switch (level) {
+    case "SAFE": return <ShieldCheck className="h-4 w-4 text-safe" />;
+    case "CAUTION": return <AlertCircle className="h-4 w-4 text-caution" />;
+    case "DANGER": return <AlertTriangle className="h-4 w-4 text-danger" />;
+    default: return <CircleHelp className="h-4 w-4 text-muted-foreground" />;
+  }
+}
+
+function getRiskStyle(level: string | null) {
+  switch (level) {
+    case "SAFE": return "border-safe/20 bg-safe/5 text-safe";
+    case "CAUTION": return "border-caution/30 bg-caution/10 text-caution";
+    case "DANGER": return "border-danger/20 bg-danger/5 text-danger";
+    default: return "border-border bg-secondary text-muted-foreground";
+  }
+}
+
 export function HistoryPage() {
-  const { data: history, isLoading } = useScanHistory();
+  const { data: history, isLoading, isError } = useScanHistory();
+  const { data: profile, isLoading: isProfileLoading, isError: isProfileError } = useProfile();
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-[50vh]">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" aria-label="Loading scan history" />
       </div>
     );
   }
 
-  if (!history || history.length === 0) {
+  if (isError || !history) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] text-center max-w-md mx-auto">
-        <div className="w-24 h-24 bg-secondary rounded-full flex items-center justify-center mb-6">
-          <History className="w-10 h-10 text-muted-foreground" />
-        </div>
-        <h2 className="font-display text-2xl font-bold mb-2">No scans yet</h2>
-        <p className="text-muted-foreground">Your history of analyzed meals will appear here. Head over to the Scan tab to check your first dish!</p>
+      <div role="alert" className="mx-auto max-w-xl rounded-2xl border border-danger/20 bg-danger/5 p-6 text-center">
+        <AlertCircle className="mx-auto h-6 w-6 text-danger" />
+        <h1 className="mt-3 text-xl font-semibold">History couldn’t load</h1>
+        <p className="mt-2 text-sm text-muted-foreground">Please refresh the page and try again.</p>
       </div>
     );
   }
 
-  const getRiskIcon = (level: string | null) => {
-    switch(level) {
-      case 'SAFE': return <ShieldCheck className="w-4 h-4 text-green-500" />;
-      case 'CAUTION': return <AlertCircle className="w-4 h-4 text-amber-500" />;
-      case 'DANGER': return <AlertTriangle className="w-4 h-4 text-red-500" />;
-      default: return null;
-    }
-  };
-
-  const getRiskColor = (level: string | null) => {
-    switch(level) {
-      case 'SAFE': return "border-green-500/20 bg-green-500/5 text-green-600 dark:text-green-400";
-      case 'CAUTION': return "border-amber-500/20 bg-amber-500/5 text-amber-600 dark:text-amber-400";
-      case 'DANGER': return "border-red-500/20 bg-red-500/5 text-red-600 dark:text-red-400";
-      default: return "border-border bg-card";
-    }
-  };
+  const profileTags = [
+    ...(profile?.allergies ?? []).map((item) => ({ label: item, kind: "Allergy" })),
+    ...(profile?.dietaryRestrictions ?? []).map((item) => ({ label: item, kind: "Preference" })),
+  ];
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500 max-w-5xl mx-auto">
-      <div>
-        <h1 className="font-display text-3xl font-bold tracking-tight mb-2">Scan History</h1>
-        <p className="text-muted-foreground">A record of your previously analyzed meals and their safety ratings.</p>
-      </div>
+    <div className="mx-auto max-w-5xl space-y-8 pb-10">
+      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <p className="text-sm font-semibold text-primary">YOUR MEAL JOURNAL</p>
+          <h1 className="mt-1 text-3xl font-semibold">Scan history</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Your saved meal photos, detected ingredients, and personalized food-safety notes.
+          </p>
+        </div>
+        <Button asChild className="rounded-xl">
+          <Link href="/">
+            <ShieldCheck className="mr-2 h-4 w-4" />
+            Scan a meal
+          </Link>
+        </Button>
+      </header>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {history.map((scan) => (
-          <Card key={scan.id} className="overflow-hidden flex flex-col rounded-3xl shadow-md border-border/50 hover:shadow-xl transition-all duration-300 group hover:-translate-y-1">
-            <div className="h-48 relative bg-black/5">
-              <img src={scan.imageUrl} alt={scan.detectedDish || "Meal"} className="w-full h-full object-cover" />
-              <div className={`absolute top-4 right-4 px-3 py-1.5 rounded-full backdrop-blur-md border shadow-lg flex items-center gap-1.5 font-bold text-xs tracking-wider ${getRiskColor(scan.riskLevel)}`}>
-                {getRiskIcon(scan.riskLevel)}
-                {scan.riskLevel}
-              </div>
+      <Card className="rounded-2xl p-5 sm:p-6">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+          <div className="flex gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary">
+              <UserRound className="h-5 w-5" />
             </div>
-            
-            <div className="p-5 flex-1 flex flex-col">
-              <h3 className="font-display font-bold text-xl mb-1 line-clamp-1">{scan.detectedDish || "Unknown Dish"}</h3>
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-4">
-                <Calendar className="w-3.5 h-3.5" />
-                {scan.scannedAt ? format(new Date(scan.scannedAt), "MMM d, yyyy • h:mm a") : "Unknown date"}
-              </div>
+            <div>
+              <h2 className="font-semibold">Your food profile</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Saved allergies and dietary preferences are used for your real scans and recipe ideas.
+              </p>
+            </div>
+          </div>
+          <Button asChild variant="outline" size="sm" className="shrink-0 rounded-lg">
+            <Link href="/profile">Review profile</Link>
+          </Button>
+        </div>
+        {isProfileLoading ? (
+          <p className="mt-4 text-sm text-muted-foreground">Loading your saved details…</p>
+        ) : isProfileError ? (
+          <p role="alert" className="mt-4 text-sm text-danger">Your profile details couldn’t be loaded.</p>
+        ) : profileTags.length > 0 ? (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {profileTags.map(({ label, kind }) => (
+              <Badge
+                key={`${kind}-${label}`}
+                variant="outline"
+                className={kind === "Allergy"
+                  ? "rounded-full border-danger/30 bg-danger/5 text-danger"
+                  : "rounded-full border-primary/20 bg-secondary text-foreground"}
+              >
+                <span className="mr-1.5 text-[10px] uppercase tracking-wide opacity-70">{kind}</span>
+                {label}
+              </Badge>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-4 text-sm text-muted-foreground">
+            No allergies or preferences saved yet. Add them to personalize your checks and recipe ideas.
+          </p>
+        )}
+      </Card>
 
-              {scan.detectedAllergens && scan.detectedAllergens.length > 0 && (
-                <div className="mt-auto pt-4 border-t border-border/50">
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Flagged Allergens</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {scan.detectedAllergens.map((alg: string) => (
-                      <Badge key={alg} variant="destructive" className="px-2 py-0.5 text-[10px] bg-red-500/10 text-red-600 hover:bg-red-500/20 border-0">{alg}</Badge>
-                    ))}
+      <section>
+        <div className="mb-4 flex items-end justify-between gap-4">
+          <div>
+            <p className="text-sm font-semibold text-primary">YOUR RECORDS</p>
+            <h2 className="mt-1 text-2xl font-semibold">Your scans</h2>
+          </div>
+          <span className="text-sm text-muted-foreground">{history.length} {history.length === 1 ? "scan" : "scans"}</span>
+        </div>
+        {history.length === 0 ? (
+          <div className="rounded-2xl border border-border bg-card px-5 py-9 text-center sm:px-8">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-secondary text-primary">
+              <History className="h-7 w-7" />
+            </div>
+            <h3 className="mt-4 text-xl font-semibold">Your first real scan will appear here</h3>
+            <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
+              Scan a meal to save its photo, detected ingredients, and food-safety assessment to your private history.
+            </p>
+            <Button asChild className="mt-5 rounded-xl">
+              <Link href="/">Start a scan</Link>
+            </Button>
+          </div>
+        ) : (
+          <div className="grid gap-5 md:grid-cols-2">
+            {history.map((scan) => {
+              const scannedAt = scan.scannedAt ? new Date(scan.scannedAt) : null;
+              const scannedLabel = scannedAt && !Number.isNaN(scannedAt.getTime())
+                ? format(scannedAt, "MMM d, yyyy · h:mm a")
+                : "Date unavailable";
+              const hasSavedPhoto = scan.imageUrl !== "scanned_image_placeholder";
+
+              return (
+                <Card key={scan.id} className="overflow-hidden rounded-2xl">
+                  {hasSavedPhoto ? (
+                    <div className="relative h-52 bg-secondary">
+                      <div className="absolute inset-0 flex items-center justify-center text-muted-foreground" aria-hidden="true">
+                        <ImageOff className="h-6 w-6" />
+                      </div>
+                      <img
+                        src={`/api/scan/history/${scan.id}/image`}
+                        alt={`Food photo of ${scan.detectedDish || "an analyzed meal"}`}
+                        className="absolute inset-0 h-full w-full object-cover"
+                        loading="lazy"
+                        onError={(event) => {
+                          event.currentTarget.style.display = "none";
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex h-40 items-center justify-center gap-2 bg-secondary/70 text-sm text-muted-foreground">
+                      <ImageOff className="h-5 w-5" />
+                      Photo from this older scan was not saved
+                    </div>
+                  )}
+                  <div className="p-5">
+                    <div className="flex items-start justify-between gap-3">
+                      <h3 className="min-w-0 text-lg font-semibold">
+                        {scan.detectedDish || "Unidentified dish"}
+                      </h3>
+                      <Badge variant="outline" className={`shrink-0 rounded-full ${getRiskStyle(scan.riskLevel)}`}>
+                        <span className="mr-1.5">{getRiskIcon(scan.riskLevel)}</span>
+                        {scan.riskLevel || "REVIEW"}
+                      </Badge>
+                    </div>
+                    <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <CalendarDays className="h-3.5 w-3.5" />
+                      {scannedLabel}
+                    </p>
+                    {scan.ingredients?.length ? (
+                      <div className="mt-4">
+                        <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                          Detected ingredients
+                        </h4>
+                        <div className="flex flex-wrap gap-1.5">
+                          {scan.ingredients.map((ingredient) => (
+                            <Badge key={ingredient} variant="secondary" className="rounded-md font-normal">
+                              {ingredient}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+                    {scan.recommendation && (
+                      <div className="mt-4 rounded-xl border border-border bg-secondary/60 p-3">
+                        <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                          Food-safety assessment
+                        </h4>
+                        <p className="mt-1.5 text-sm leading-relaxed">{scan.recommendation}</p>
+                      </div>
+                    )}
+                    {scan.detectedAllergens?.length ? (
+                      <div className="mt-4">
+                        <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-danger">
+                          Profile matches to review
+                        </h4>
+                        <div className="flex flex-wrap gap-1.5">
+                          {scan.detectedAllergens.map((allergen) => (
+                            <Badge key={allergen} variant="destructive" className="rounded-md text-xs">
+                              {allergen}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+                    {scan.hiddenRisks?.length ? (
+                      <div className="mt-4 space-y-1">
+                        <h4 className="text-xs font-semibold uppercase tracking-wide text-caution">Possible concerns</h4>
+                        {scan.hiddenRisks.map((risk, index) => (
+                          <p key={`${index}-${risk}`} className="text-sm leading-relaxed text-muted-foreground">{risk}</p>
+                        ))}
+                      </div>
+                    ) : null}
+                    <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+                      Visual analysis can miss ingredients and cross-contact. Confirm details with the food provider.
+                    </p>
                   </div>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <section>
+        <div className="mb-4">
+          <p className="text-sm font-semibold text-primary">EXAMPLE CONTENT</p>
+          <h2 className="mt-1 text-2xl font-semibold">Sample meal reports</h2>
+        </div>
+        <div role="note" className="mb-4 rounded-xl border border-caution/25 bg-caution/5 p-4 text-sm leading-relaxed text-foreground">
+          These stock-photo examples are illustrative only. They were not scanned or analyzed by AI, are not checked against your profile, and are separate from your saved scans.
+        </div>
+        <div className="grid gap-5 md:grid-cols-2">
+          {SAMPLE_REPORTS.map((sample) => (
+            <Card key={sample.name} className="overflow-hidden rounded-2xl">
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center justify-center bg-secondary text-muted-foreground" aria-hidden="true">
+                  <ImageOff className="h-6 w-6" />
                 </div>
-              )}
-              
-              {(!scan.detectedAllergens || scan.detectedAllergens.length === 0) && (
-                <div className="mt-auto pt-4 border-t border-border/50">
-                  <p className="text-xs font-semibold text-green-600 uppercase tracking-wider flex items-center gap-1">
-                    <ShieldCheck className="w-3.5 h-3.5" /> No allergens detected
+                <img
+                  src={sample.image}
+                  alt={sample.alt}
+                  className="relative h-52 w-full object-cover"
+                  loading="lazy"
+                  onError={(event) => {
+                    event.currentTarget.style.display = "none";
+                  }}
+                />
+                <Badge className="absolute left-3 top-3 rounded-full bg-card text-foreground hover:bg-card">
+                  <CircleHelp className="mr-1.5 h-3.5 w-3.5 text-primary" />
+                  Example · not analyzed
+                </Badge>
+              </div>
+              <div className="p-5">
+                <h3 className="text-lg font-semibold">{sample.name}</h3>
+                <h4 className="mt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Illustrative ingredients</h4>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {sample.ingredients.map((ingredient) => (
+                    <Badge key={ingredient} variant="secondary" className="rounded-md font-normal">
+                      {ingredient}
+                    </Badge>
+                  ))}
+                </div>
+                <div className="mt-4 flex items-start gap-2 rounded-xl border border-caution/20 bg-caution/5 p-3 text-sm leading-relaxed">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-caution" />
+                  <p>{sample.note}</p>
+                </div>
+                <div className="mt-4 border-t border-border pt-4">
+                  <h4 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    <CheckCircle2 className="h-4 w-4 text-primary" /> Sample recipe idea
+                  </h4>
+                  <p className="mt-1.5 text-sm">{sample.recipe}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    General inspiration only—not tailored to your saved allergies or preferences.
                   </p>
                 </div>
-              )}
-            </div>
-          </Card>
-        ))}
-      </div>
+              </div>
+            </Card>
+          ))}
+        </div>
+      </section>
+
+      <p className="text-center text-xs leading-relaxed text-muted-foreground">
+        Food-safety assessments are informational, not guarantees. Always verify ingredients and cross-contact risks.
+      </p>
     </div>
   );
 }

@@ -13,6 +13,7 @@ import { ScanPage } from "@/pages/ScanPage";
 import { HistoryPage } from "@/pages/HistoryPage";
 import { ProfilePage } from "@/pages/ProfilePage";
 import { RecipesPage } from "@/pages/RecipesPage";
+import { AuthPage } from "@/pages/AuthPage";
 
 function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
   const { user, isLoading } = useAuth();
@@ -51,6 +52,12 @@ function Router() {
     <Switch>
       <Route path="/landing">
         {user ? <Redirect to="/" /> : <LandingPage />}
+      </Route>
+      <Route path="/login">
+        {user ? <Redirect to="/" /> : <AuthPage mode="login" />}
+      </Route>
+      <Route path="/register">
+        {user ? <Redirect to="/" /> : <AuthPage mode="register" />}
       </Route>
       
       <Route path="/" component={() => <ProtectedRoute component={ScanPage} />} />

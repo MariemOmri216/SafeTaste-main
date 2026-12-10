@@ -15,6 +15,13 @@ export const profiles = pgTable("profiles", {
   languagePreference: text("language_preference").notNull().default("en"),
 });
 
+export type CulturalContext = {
+  country?: string;
+  originRegion?: string;
+  traditionalContext?: string;
+  etiquetteNotes?: string;
+};
+
 export const scanHistory = pgTable("scan_history", {
   id: serial("id").primaryKey(),
   userId: varchar("user_id").notNull(),
@@ -25,7 +32,7 @@ export const scanHistory = pgTable("scan_history", {
   detectedAllergens: jsonb("detected_allergens").$type<string[]>(),
   hiddenRisks: jsonb("hidden_risks").$type<string[]>(),
   recommendation: text("recommendation"),
-  culturalContext: jsonb("cultural_context").$type<any>(),
+  culturalContext: jsonb("cultural_context").$type<CulturalContext | null>(),
   scannedAt: timestamp("scanned_at").defaultNow(),
 });
 
@@ -42,7 +49,9 @@ export const recipes = pgTable("recipes", {
 });
 
 export const insertProfileSchema = createInsertSchema(profiles).omit({ id: true });
-export const insertScanHistorySchema = createInsertSchema(scanHistory).omit({ id: true, scannedAt: true });
+export const insertScanHistorySchema = createInsertSchema(scanHistory, {
+  culturalContext: z.custom<CulturalContext | null>().optional(),
+}).omit({ id: true, scannedAt: true });
 export const insertRecipeSchema = createInsertSchema(recipes).omit({ id: true, createdAt: true });
 
 export type Profile = typeof profiles.$inferSelect;

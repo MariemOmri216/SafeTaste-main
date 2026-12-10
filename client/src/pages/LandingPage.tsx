@@ -1,92 +1,135 @@
 import React from "react";
 import { Button } from "@/components/ui/button";
-import { ShieldCheck, Utensils, Globe, ArrowRight } from "lucide-react";
+import { ArrowRight, Camera, Leaf, ShieldCheck, Utensils } from "lucide-react";
 import { motion } from "framer-motion";
 
-export function LandingPage() {
-  return (
-    <div className="min-h-screen bg-background flex flex-col relative overflow-hidden">
-      {/* Decorative Background Elements */}
-      <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-primary/10 blur-[100px] pointer-events-none" />
-      <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] rounded-full bg-accent/10 blur-[100px] pointer-events-none" />
+const HERO_IMAGE =
+  "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=1400&h=1100&fit=crop&auto=format&q=85";
 
-      <header className="px-6 py-6 lg:px-12 flex items-center justify-between z-10">
-        <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary to-primary/80 flex items-center justify-center shadow-lg shadow-primary/20">
-            <ShieldCheck className="w-6 h-6 text-white" />
+export function LandingPage() {
+  const signIn = () => {
+    window.location.href = import.meta.env.DEV ? "/login" : "/api/login";
+  };
+  const getStarted = () => {
+    window.location.href = import.meta.env.DEV ? "/register" : "/api/login";
+  };
+
+  return (
+    <div className="min-h-screen bg-background">
+      <header className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
+        <a href="/landing" className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+            <ShieldCheck className="h-5 w-5" />
           </div>
-          <span className="font-display font-bold text-2xl tracking-tight">TasteSafe</span>
+          <span className="font-display text-xl font-semibold">SafeTaste</span>
+        </a>
+        <div className="flex items-center gap-2">
+          {import.meta.env.DEV && (
+            <Button onClick={getStarted} variant="outline" className="rounded-xl bg-card px-4">
+              Create account
+            </Button>
+          )}
+          <Button onClick={signIn} variant="outline" className="rounded-xl bg-card px-5">
+            Sign in
+          </Button>
         </div>
-        <Button 
-          onClick={() => window.location.href = "/api/login"} 
-          className="rounded-full px-8 py-6 text-base font-semibold shadow-lg shadow-primary/20 hover:shadow-xl hover:-translate-y-0.5 transition-all"
-        >
-          Sign In
-        </Button>
       </header>
 
-      <main className="flex-1 flex flex-col items-center justify-center px-4 text-center z-10 mt-12 md:mt-0">
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
+      <main className="mx-auto max-w-7xl px-5 pb-12 sm:px-8">
+        <motion.section
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, ease: "easeOut" }}
-          className="max-w-4xl mx-auto"
+          transition={{ duration: 0.45 }}
+          className="grid items-center gap-8 py-8 lg:grid-cols-[1fr_0.95fr] lg:gap-14 lg:py-14"
         >
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-secondary border border-border mb-8">
-            <span className="flex h-2 w-2 rounded-full bg-primary animate-pulse"></span>
-            <span className="text-sm font-medium text-muted-foreground">AI-Powered Food Safety</span>
-          </div>
-          
-          <h1 className="font-display text-5xl md:text-7xl lg:text-8xl font-bold text-foreground leading-[1.1] tracking-tight mb-6 text-balance">
-            Eat with confidence, <br className="hidden md:block"/>
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-emerald-400">anywhere in the world.</span>
-          </h1>
-          
-          <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto mb-10 text-balance leading-relaxed">
-            Snap a photo of any dish to instantly detect hidden allergens, understand the cultural context, and get personalized safety recommendations.
-          </p>
-          
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Button 
-              size="lg" 
-              onClick={() => window.location.href = "/api/login"}
-              className="w-full sm:w-auto rounded-2xl h-14 px-8 text-lg font-semibold shadow-xl shadow-primary/25 hover:shadow-2xl hover:shadow-primary/30 transition-all hover:-translate-y-1"
-            >
-              Get Started Free <ArrowRight className="ml-2 w-5 h-5" />
-            </Button>
-          </div>
-        </motion.div>
-
-        <motion.div 
-          initial={{ opacity: 0, y: 40 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 0.2, ease: "easeOut" }}
-          className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full max-w-5xl mx-auto mt-24 mb-12"
-        >
-          <div className="bg-card p-8 rounded-3xl border border-border/50 shadow-xl shadow-black/5 flex flex-col items-center text-center hover:-translate-y-1 transition-transform duration-300">
-            <div className="w-16 h-16 rounded-2xl bg-destructive/10 flex items-center justify-center mb-6">
-              <ShieldCheck className="w-8 h-8 text-destructive" />
+          <div className="max-w-2xl">
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-primary/10 bg-secondary px-3 py-1.5 text-sm font-medium text-primary">
+              <span className="h-2 w-2 rounded-full bg-primary" />
+              A more thoughtful way to dine
             </div>
-            <h3 className="font-display text-xl font-bold mb-3">Allergen Detection</h3>
-            <p className="text-muted-foreground">Instantly identify ingredients and hidden risks based on your specific dietary profile.</p>
+            <h1 className="text-4xl font-semibold leading-tight sm:text-5xl lg:text-6xl">
+              Feel more at ease with every meal.
+            </h1>
+            <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+              Photograph a dish to identify visible ingredients and check possible concerns against your personal food profile.
+            </p>
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+              <Button onClick={getStarted} size="lg" className="h-12 rounded-xl px-6 text-base">
+                Get started <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+              <p className="flex items-center gap-2 text-sm text-muted-foreground sm:px-2">
+                <ShieldCheck className="h-4 w-4 text-primary" />
+                Personalized to your needs
+              </p>
+            </div>
+            <p className="mt-5 max-w-xl text-xs leading-relaxed text-muted-foreground">
+              Image-based ingredient checks can miss hidden ingredients or cross-contact. Always confirm details with the food provider.
+            </p>
           </div>
 
-          <div className="bg-card p-8 rounded-3xl border border-border/50 shadow-xl shadow-black/5 flex flex-col items-center text-center hover:-translate-y-1 transition-transform duration-300">
-            <div className="w-16 h-16 rounded-2xl bg-accent/10 flex items-center justify-center mb-6">
-              <Globe className="w-8 h-8 text-accent" />
+          <div className="relative min-h-72 overflow-hidden rounded-2xl bg-secondary sm:min-h-96">
+            <img
+              src={HERO_IMAGE}
+              alt="A colorful grain bowl with fresh vegetables"
+              className="absolute inset-0 h-full w-full object-cover"
+              onError={(event) => {
+                event.currentTarget.style.display = "none";
+              }}
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+            <div className="absolute bottom-0 left-0 right-0 p-5 text-white sm:p-7">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/75">Know more about your plate</p>
+              <p className="mt-2 max-w-sm font-display text-2xl font-medium sm:text-3xl">
+                A little more confidence can change the way you travel and eat.
+              </p>
             </div>
-            <h3 className="font-display text-xl font-bold mb-3">Cultural Context</h3>
-            <p className="text-muted-foreground">Understand what you're eating, its origins, and traditional etiquette anywhere you travel.</p>
           </div>
+        </motion.section>
 
-          <div className="bg-card p-8 rounded-3xl border border-border/50 shadow-xl shadow-black/5 flex flex-col items-center text-center hover:-translate-y-1 transition-transform duration-300">
-            <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mb-6">
-              <Utensils className="w-8 h-8 text-primary" />
+        <section className="grid gap-4 border-t border-border py-8 md:grid-cols-3">
+          <div className="rounded-2xl bg-card p-5 sm:p-6">
+            <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-secondary text-primary">
+              <Camera className="h-5 w-5" />
             </div>
-            <h3 className="font-display text-xl font-bold mb-3">Zero Waste</h3>
-            <p className="text-muted-foreground">Turn leftover ingredients into amazing, sustainable recipes customized to your diet.</p>
+            <h2 className="text-lg font-semibold">Scan a meal</h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              Take a picture or upload a food photo to begin an ingredient check.
+            </p>
           </div>
-        </motion.div>
+          <div className="rounded-2xl bg-card p-5 sm:p-6">
+            <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-danger/10 text-danger">
+              <ShieldCheck className="h-5 w-5" />
+            </div>
+            <h2 className="text-lg font-semibold">Review possible risks</h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              See detected ingredients and concerns alongside your saved allergies and dietary needs.
+            </p>
+          </div>
+          <div className="rounded-2xl bg-card p-5 sm:p-6">
+            <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-accent/35 text-primary">
+              <Leaf className="h-5 w-5" />
+            </div>
+            <h2 className="text-lg font-semibold">Make more of your food</h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              Turn ingredients identified in a scan into creative recipe ideas.
+            </p>
+          </div>
+        </section>
+
+        <section className="flex flex-col items-start justify-between gap-5 rounded-2xl bg-primary p-6 text-primary-foreground sm:flex-row sm:items-center sm:p-8">
+          <div className="flex items-start gap-4">
+            <Utensils className="mt-1 h-5 w-5 shrink-0 text-primary-foreground/75" />
+            <div>
+              <h2 className="text-xl font-semibold">Your food profile, your way.</h2>
+              <p className="mt-1 max-w-xl text-sm leading-relaxed text-primary-foreground/75">
+                Add the details that matter to you, then get a personalized view of each meal.
+              </p>
+            </div>
+          </div>
+          <Button onClick={signIn} variant="secondary" className="shrink-0 rounded-xl border border-primary/25 bg-secondary text-secondary-foreground hover:bg-secondary/80">
+            Explore SafeTaste <ArrowRight className="ml-2 h-4 w-4" />
+          </Button>
+        </section>
       </main>
     </div>
   );

@@ -1,12 +1,13 @@
 import { db } from "./db";
 import { profiles, scanHistory, recipes, type InsertProfile, type InsertScanHistory, type InsertRecipe } from "@shared/schema";
-import { eq, desc } from "drizzle-orm";
+import { and, eq, desc } from "drizzle-orm";
 
 export interface IStorage {
   getProfile(userId: string): Promise<typeof profiles.$inferSelect | undefined>;
   upsertProfile(userId: string, profile: Partial<InsertProfile>): Promise<typeof profiles.$inferSelect>;
   
   getScanHistory(userId: string): Promise<(typeof scanHistory.$inferSelect)[]>;
+  getScanHistoryItem(userId: string, scanId: number): Promise<typeof scanHistory.$inferSelect | undefined>;
   createScanHistory(scan: InsertScanHistory): Promise<typeof scanHistory.$inferSelect>;
   
   getRecipes(userId: string): Promise<(typeof recipes.$inferSelect)[]>;
@@ -42,6 +43,14 @@ export class DatabaseStorage implements IStorage {
 
   async getScanHistory(userId: string) {
     return db.select().from(scanHistory).where(eq(scanHistory.userId, userId)).orderBy(desc(scanHistory.scannedAt));
+  }
+
+  async getScanHistoryItem(userId: string, scanId: number) {
+    const [scan] = await db
+      .select()
+      .from(scanHistory)
+      .where(and(eq(scanHistory.userId, userId), eq(scanHistory.id, scanId)));
+    return scan;
   }
 
   async createScanHistory(scan: InsertScanHistory) {

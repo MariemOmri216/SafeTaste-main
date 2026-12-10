@@ -2,23 +2,16 @@ import * as client from "openid-client";
 import { Strategy, type VerifyFunction } from "openid-client/passport";
 
 import passport from "passport";
+import { Strategy as LocalStrategy } from "passport-local";
 import session from "express-session";
 import type { Express, RequestHandler } from "express";
+import { randomBytes } from "node:crypto";
 import memoize from "memoizee";
 import connectPg from "connect-pg-simple";
 import { authStorage } from "./storage";
+import { verifyPassword } from "./passwords";
 
 export const isLocalDevelopment = process.env.NODE_ENV === "development";
-
-export const localDevelopmentUser = {
-  id: "local-dev-user",
-  email: "local@localhost",
-  firstName: "Local",
-  lastName: "Developer",
-  profileImageUrl: null,
-  createdAt: null,
-  updatedAt: null,
-};
 
 const getOidcConfig = memoize(
   async () => {
@@ -74,30 +67,58 @@ async function upsertUser(claims: any) {
 
 export async function setupAuth(app: Express) {
   if (isLocalDevelopment) {
-    app.use(passport.initialize());
-    app.use((req, _res, next) => {
-      const signedOut = req.headers.cookie
-        ?.split(";")
-        .some((cookie) => cookie.trim() === "local-dev-signed-out=1");
-
-      if (!signedOut) {
-        req.user = {
-          claims: { sub: localDevelopmentUser.id },
-          expires_at: Number.MAX_SAFE_INTEGER,
-        };
-      }
-      next();
-    });
-    app.get("/api/login", (_req, res) => {
-      res.clearCookie("local-dev-signed-out");
-      res.redirect("/");
-    });
-    app.get("/api/logout", (_req, res) => {
-      res.cookie("local-dev-signed-out", "1", {
+    const sessionTtl = 7 * 24 * 60 * 60 * 1000;
+    app.use(session({
+      secret: process.env.SESSION_SECRET ?? randomBytes(32).toString("hex"),
+      resave: false,
+      saveUninitialized: false,
+      cookie: {
         httpOnly: true,
         sameSite: "lax",
-      });
-      res.redirect("/landing");
+        secure: false,
+        maxAge: sessionTtl,
+      },
+    }));
+    app.use(passport.initialize());
+    app.use(passport.session());
+    passport.use("local", new LocalStrategy(
+      { usernameField: "email", passwordField: "password" },
+      async (email, password, done) => {
+        try {
+          const account = await authStorage.getLocalAccountByEmail(email.trim().toLowerCase());
+          if (!account || !(await verifyPassword(password, account.passwordHash))) {
+            return done(null, false);
+          }
+
+          return done(null, {
+            id: account.id,
+            claims: { sub: account.id },
+            expires_at: Number.MAX_SAFE_INTEGER,
+          });
+        } catch (error) {
+          return done(error);
+        }
+      },
+    ));
+    passport.serializeUser((user: Express.User, done) => {
+      done(null, (user as Express.User & { id: string }).id);
+    });
+    passport.deserializeUser(async (id: string, done) => {
+      try {
+        const user = await authStorage.getUser(id);
+        if (!user) {
+          return done(null, false);
+        }
+        return done(null, {
+          claims: { sub: user.id },
+          expires_at: Number.MAX_SAFE_INTEGER,
+        });
+      } catch (error) {
+        return done(error as Error);
+      }
+    });
+    app.get("/api/login", (_req, res) => {
+      res.redirect("/login");
     });
     return;
   }

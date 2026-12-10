@@ -1,7 +1,7 @@
 import React from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
-import { ScanLine, History, UserCircle, ChefHat, LogOut } from "lucide-react";
+import { ScanLine, History, UserCircle, ChefHat, LogOut, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
@@ -9,102 +9,105 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const { logout, user } = useAuth();
 
   const navItems = [
-    { name: "Scan", path: "/", icon: ScanLine },
-    { name: "History", path: "/history", icon: History },
+    { name: "Food scan", path: "/", icon: ScanLine },
+    { name: "Scan history", path: "/history", icon: History },
     { name: "Recipes", path: "/recipes", icon: ChefHat },
-    { name: "Profile", path: "/profile", icon: UserCircle },
+    { name: "My profile", path: "/profile", icon: UserCircle },
   ];
 
   return (
-    <div className="min-h-screen bg-background flex flex-col md:flex-row">
-      {/* Desktop Sidebar */}
-      <aside className="hidden md:flex flex-col w-72 bg-card border-r border-border/50 sticky top-0 h-screen p-6 glass-panel z-20">
-        <div className="flex items-center gap-3 mb-12 px-2">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary to-primary/70 flex items-center justify-center shadow-lg shadow-primary/20">
-            <ScanLine className="w-5 h-5 text-white" />
+    <div className="min-h-screen min-h-[100dvh] bg-background md:flex">
+      <aside className="glass-panel sticky top-0 z-30 hidden h-screen h-[100dvh] w-64 shrink-0 flex-col border-r p-5 md:flex">
+        <Link href="/" className="mb-10 flex items-center gap-3 px-2">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+            <ShieldCheck className="h-5 w-5" />
           </div>
-          <h1 className="font-display text-2xl font-bold text-foreground tracking-tight">TasteSafe</h1>
-        </div>
+          <div>
+            <p className="font-display text-xl font-semibold leading-tight">SafeTaste</p>
+            <p className="text-xs text-muted-foreground">Eat with confidence</p>
+          </div>
+        </Link>
 
-        <nav className="flex-1 space-y-2">
+        <nav aria-label="Main navigation" className="flex-1 space-y-1">
           {navItems.map((item) => {
             const isActive = location === item.path;
             const Icon = item.icon;
             return (
-              <Link key={item.path} href={item.path}>
-                <div className={`
-                  flex items-center gap-4 px-4 py-4 rounded-2xl transition-all duration-300 cursor-pointer
-                  ${isActive 
-                    ? "bg-primary text-primary-foreground shadow-md shadow-primary/20 font-medium translate-x-1" 
-                    : "text-muted-foreground hover:bg-secondary hover:text-foreground hover:translate-x-1"}
-                `}>
-                  <Icon className="w-5 h-5" />
-                  <span className="text-base">{item.name}</span>
-                </div>
+              <Link
+                key={item.path}
+                href={item.path}
+                aria-current={isActive ? "page" : undefined}
+                className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition-colors ${
+                  isActive
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                }`}
+              >
+                <Icon className="h-5 w-5" />
+                <span>{item.name}</span>
               </Link>
             );
           })}
         </nav>
 
-        <div className="mt-auto pt-6 border-t border-border/50">
-          <div className="flex items-center gap-3 mb-4 px-2">
-            <div className="w-10 h-10 rounded-full bg-secondary flex items-center justify-center text-primary font-bold">
+        <div className="mt-auto border-t border-border pt-5">
+          <div className="mb-4 flex items-center gap-3 px-2">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary font-semibold text-primary">
               {user?.firstName?.[0] || user?.email?.[0]?.toUpperCase() || "U"}
             </div>
             <div className="flex-1 overflow-hidden">
-              <p className="text-sm font-semibold truncate">{user?.firstName || "User"}</p>
-              <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
+              <p className="truncate text-sm font-semibold">{user?.firstName || "User"}</p>
+              <p className="truncate text-xs text-muted-foreground">{user?.email}</p>
             </div>
           </div>
-          <Button 
-            variant="ghost" 
-            className="w-full justify-start text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-xl h-12"
+          <Button
+            variant="ghost"
+            className="h-11 w-full justify-start rounded-xl text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
             onClick={() => logout()}
           >
-            <LogOut className="w-5 h-5 mr-3" />
+            <LogOut className="mr-3 h-5 w-5" />
             Sign Out
           </Button>
         </div>
       </aside>
 
-      {/* Main Content */}
-      <main className="flex-1 pb-24 md:pb-0 min-h-screen overflow-x-hidden">
-        {/* Mobile Header */}
-        <header className="md:hidden flex items-center justify-between p-4 sticky top-0 z-20 bg-background/80 backdrop-blur-xl border-b border-border/50">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
-              <ScanLine className="w-4 h-4 text-white" />
+      <main className="min-h-screen min-h-[100dvh] min-w-0 flex-1 overflow-x-hidden mobile-content-bottom md:h-[100dvh] md:overflow-y-auto md:pb-0">
+        <header className="glass-panel sticky top-0 z-20 flex items-center justify-between border-x-0 border-t-0 px-4 py-3 md:hidden">
+          <Link href="/" className="flex items-center gap-2">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+              <ShieldCheck className="h-4 w-4" />
             </div>
-            <h1 className="font-display text-xl font-bold">TasteSafe</h1>
-          </div>
-          <Button variant="ghost" size="icon" onClick={() => logout()}>
-            <LogOut className="w-5 h-5" />
+            <span className="font-display text-lg font-semibold">SafeTaste</span>
+          </Link>
+          <Button variant="ghost" size="icon" aria-label="Sign out" onClick={() => logout()}>
+            <LogOut className="h-5 w-5" />
           </Button>
         </header>
 
-        <div className="p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto w-full">
+        <div className="mx-auto w-full max-w-6xl px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-5">
           {children}
         </div>
       </main>
 
-      {/* Mobile Bottom Nav */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 glass-panel border-t border-border/50 z-50 px-6 py-3 flex justify-between items-center pb-safe">
+      <nav aria-label="Main navigation" className="glass-panel fixed bottom-0 left-0 right-0 z-50 flex items-center justify-around border-x-0 border-b-0 px-2 pb-2 pt-2 safe-area-bottom md:hidden">
         {navItems.map((item) => {
           const isActive = location === item.path;
           const Icon = item.icon;
           return (
-            <Link key={item.path} href={item.path}>
-              <div className="flex flex-col items-center gap-1 cursor-pointer p-2">
-                <div className={`
-                  p-2 rounded-xl transition-all duration-300
-                  ${isActive ? "bg-primary text-primary-foreground shadow-md shadow-primary/20 scale-110" : "text-muted-foreground hover:bg-secondary"}
-                `}>
-                  <Icon className="w-5 h-5" />
-                </div>
-                <span className={`text-[10px] font-medium ${isActive ? "text-primary" : "text-muted-foreground"}`}>
+            <Link
+              key={item.path}
+              href={item.path}
+              aria-current={isActive ? "page" : undefined}
+              className="flex min-w-0 flex-1 flex-col items-center gap-1 px-1 py-2"
+            >
+                <span className={`flex h-9 w-12 items-center justify-center rounded-xl transition-colors ${
+                  isActive ? "bg-primary text-primary-foreground" : "text-muted-foreground"
+                }`}>
+                  <Icon className="h-5 w-5" />
+                </span>
+                <span className={`truncate text-[10px] font-medium ${isActive ? "text-primary" : "text-muted-foreground"}`}>
                   {item.name}
                 </span>
-              </div>
             </Link>
           );
         })}
