@@ -1,6 +1,7 @@
 node_modules
 dist
 .local-db
+.local-model-cache
 .env
 .env.*
 !.env.example

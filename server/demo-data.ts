@@ -1,4 +1,4 @@
-import { DEMO_DISHES, DEMO_RECIPES } from "@shared/demo-data";
+import { DEMO_RECIPES } from "@shared/demo-data";
 
 const ALLERGEN_ALIASES: Record<string, string[]> = {
   peanut: ["peanut", "groundnut"],
@@ -59,32 +59,6 @@ export function recipeMatchesPreferences(
       ? supportedTags.some((tag) => tags.includes(normalize(tag)))
       : tags.includes(normalized);
   });
-}
-
-export function getDemonstrationAnalysis(imageBytes: Buffer, allergies: readonly string[]) {
-  const checksum = imageBytes.reduce((sum, byte) => (sum * 31 + byte) >>> 0, 7);
-  const sample = DEMO_DISHES[checksum % DEMO_DISHES.length];
-  const detectedAllergens = findAllergenMatches(sample.ingredients, allergies);
-  const riskLevel = detectedAllergens.length > 0
-    ? "DANGER"
-    : sample.hiddenRisks.length > 0
-      ? "CAUTION"
-      : "SAFE";
-
-  const recommendation = detectedAllergens.length > 0
-    ? `DEMONSTRATION ONLY: Sample ingredients match your saved allergen(s): ${detectedAllergens.join(", ")}. This result was not produced by image recognition and is not a safety assessment.`
-    : `DEMONSTRATION ONLY: No saved allergens matched this sample ingredient list. This does not indicate that the uploaded meal is safe; no image recognition was performed.`;
-
-  return {
-    analysisMode: "SIMULATED" as const,
-    detectedDish: sample.detectedDish,
-    ingredients: [...sample.ingredients],
-    riskLevel,
-    detectedAllergens,
-    hiddenRisks: [...sample.hiddenRisks],
-    recommendation,
-    culturalContext: sample.culturalContext,
-  };
 }
 
 export function getRecipeOverlap(

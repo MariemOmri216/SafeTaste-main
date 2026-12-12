@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { IngredientDiagram } from "@/components/food/IngredientDiagram";
 import { RecipePhoto } from "@/components/food/RecipePhoto";
 import { SAMPLE_RECIPE_IDEAS } from "@/data/sample-recipes";
+import { getScanStatusLabel } from "@/lib/scan-status";
 import {
   AlertCircle,
   AlertTriangle,
@@ -52,18 +53,28 @@ const SAMPLE_REPORTS = [
 
 function getRiskIcon(level: string | null) {
   switch (level) {
-    case "SAFE": return <ShieldCheck className="h-4 w-4 text-safe" />;
-    case "CAUTION": return <AlertCircle className="h-4 w-4 text-caution" />;
+    case "SAFE":
+    case "CAUTION":
+    case "NO_POTENTIAL_MATCH":
+    case "NO_INGREDIENT_ESTIMATE":
+    case "UNIDENTIFIED":
+      return <CircleHelp className="h-4 w-4 text-caution" />;
     case "DANGER": return <AlertTriangle className="h-4 w-4 text-danger" />;
+    case "POTENTIAL_ALLERGEN_MATCH": return <AlertTriangle className="h-4 w-4 text-danger" />;
     default: return <CircleHelp className="h-4 w-4 text-muted-foreground" />;
   }
 }
 
 function getRiskStyle(level: string | null) {
   switch (level) {
-    case "SAFE": return "border-safe/20 bg-safe/5 text-safe";
-    case "CAUTION": return "border-caution/30 bg-caution/10 text-caution";
+    case "SAFE":
+    case "CAUTION":
+    case "NO_POTENTIAL_MATCH":
+    case "NO_INGREDIENT_ESTIMATE":
+    case "UNIDENTIFIED":
+      return "border-caution/30 bg-caution/10 text-caution";
     case "DANGER": return "border-danger/20 bg-danger/5 text-danger";
+    case "POTENTIAL_ALLERGEN_MATCH": return "border-danger/20 bg-danger/5 text-danger";
     default: return "border-border bg-secondary text-muted-foreground";
   }
 }
@@ -103,7 +114,7 @@ export function HistoryPage() {
           <p className="text-sm font-semibold text-primary">YOUR MEAL JOURNAL</p>
           <h1 className="mt-1 text-3xl font-semibold">Scan history</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Your saved meal photos and simulated sample results. Photos are not analyzed by image recognition.
+            Your saved photos, food recognition results, and available ingredient estimates.
           </p>
         </div>
         <Button asChild className="rounded-xl">
@@ -123,7 +134,7 @@ export function HistoryPage() {
             <div>
               <h2 className="font-semibold">Your food profile</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Saved allergies and dietary preferences are compared with predefined sample ingredients.
+                Saved allergies are compared only with available typical-ingredient estimates, not verified photo contents.
               </p>
             </div>
           </div>
@@ -170,9 +181,9 @@ export function HistoryPage() {
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-secondary text-primary">
               <History className="h-7 w-7" />
             </div>
-            <h3 className="mt-4 text-xl font-semibold">Your first demonstration scan will appear here</h3>
+            <h3 className="mt-4 text-xl font-semibold">Your first food scan will appear here</h3>
             <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
-              Upload a meal photo to save it with a clearly labeled sample result in your private history.
+              Upload a meal photo to save its food name and any available ingredient estimate in your private history.
             </p>
             <Button asChild className="mt-5 rounded-xl">
               <Link href="/">Start a scan</Link>
@@ -186,6 +197,14 @@ export function HistoryPage() {
                 ? format(scannedAt, "MMM d, yyyy · h:mm a")
                 : "Date unavailable";
               const hasSavedPhoto = scan.imageUrl !== "scanned_image_placeholder";
+              const foodName = scan.detectedDish ?? (
+                scan.riskLevel === "UNIDENTIFIED"
+                  ? "Sorry, we couldn't identify this food. Try another photo."
+                  : "Unidentified dish"
+              );
+              const recommendation = scan.riskLevel === "UNIDENTIFIED"
+                ? "No ingredient estimate or allergy comparison was made."
+                : scan.recommendation;
 
               return (
                 <Card key={scan.id} className="overflow-hidden rounded-2xl">
@@ -196,7 +215,7 @@ export function HistoryPage() {
                       </div>
                       <img
                         src={`/api/scan/history/${scan.id}/image`}
-                        alt={`Food photo of ${scan.detectedDish || "an analyzed meal"}`}
+                        alt={`Food photo: ${foodName}`}
                         className="absolute inset-0 h-full w-full object-cover"
                         loading="lazy"
                         onError={(event) => {
@@ -213,11 +232,11 @@ export function HistoryPage() {
                   <div className="p-5">
                     <div className="flex items-start justify-between gap-3">
                       <h3 className="min-w-0 text-lg font-semibold">
-                        {scan.detectedDish || "Unidentified dish"}
+                        {foodName}
                       </h3>
                       <Badge variant="outline" className={`shrink-0 rounded-full ${getRiskStyle(scan.riskLevel)}`}>
                         <span className="mr-1.5">{getRiskIcon(scan.riskLevel)}</span>
-                        {scan.riskLevel || "REVIEW"}
+                        {getScanStatusLabel(scan.riskLevel)}
                       </Badge>
                     </div>
                     {scan.isSimulated && (
@@ -225,30 +244,41 @@ export function HistoryPage() {
                         DEMONSTRATION / SIMULATED
                       </Badge>
                     )}
+                    {!scan.isSimulated && scan.confidence !== null && scan.riskLevel !== "UNIDENTIFIED" && (
+                      <p className="mt-2 text-sm text-muted-foreground">
+                        Recognition confidence: {Math.round(scan.confidence * 100)}%
+                      </p>
+                    )}
                     <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
                       <CalendarDays className="h-3.5 w-3.5" />
                       {scannedLabel}
                     </p>
                     {scan.ingredients?.length ? (
                       <div className="mt-4">
+                        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                          {scan.isSimulated ? "Sample ingredients" : "Estimated ingredients · not confirmed by image"}
+                        </p>
+                        {!scan.isSimulated && scan.ingredientEstimateSource && (
+                          <p className="mb-2 text-xs text-muted-foreground">{scan.ingredientEstimateSource}</p>
+                        )}
                         <IngredientDiagram
-                          title={scan.detectedDish || "Analyzed dish"}
+                          title={foodName}
                           ingredients={scan.ingredients}
                         />
                       </div>
                     ) : null}
-                    {scan.recommendation && (
+                    {recommendation && (
                       <div className="mt-4 rounded-xl border border-border bg-secondary/60 p-3">
                         <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                          Simulated sample note
+                          {scan.isSimulated ? "Simulated sample note" : "Important limitation"}
                         </h4>
-                        <p className="mt-1.5 text-sm leading-relaxed">{scan.recommendation}</p>
+                        <p className="mt-1.5 text-sm leading-relaxed">{recommendation}</p>
                       </div>
                     )}
                     {scan.detectedAllergens?.length ? (
                       <div className="mt-4">
                         <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-danger">
-                          Profile matches to review
+                          Potential allergy matches in estimates
                         </h4>
                         <div className="flex flex-wrap gap-1.5">
                           {scan.detectedAllergens.map((allergen) => (
@@ -268,7 +298,7 @@ export function HistoryPage() {
                       </div>
                     ) : null}
                     <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
-                      Visual analysis can miss ingredients and cross-contact. Confirm details with the food provider.
+                      Food recognition may be incorrect, and recipes may differ from this estimate. Hidden ingredients and cross-contact are unknown; confirm with the food provider.
                     </p>
                   </div>
                 </Card>
@@ -376,7 +406,7 @@ export function HistoryPage() {
       </section>
 
       <p className="text-center text-xs leading-relaxed text-muted-foreground">
-        Food-safety assessments are informational, not guarantees. Always verify ingredients and cross-contact risks.
+        Food recognition and recipe-based estimates cannot verify a meal's ingredients or safety. Always confirm with the food provider.
       </p>
     </div>
   );

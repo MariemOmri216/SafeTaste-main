@@ -1,4 +1,4 @@
-import { pgTable, serial, text, integer, timestamp, jsonb, varchar, index, uniqueIndex, boolean, customType } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, integer, timestamp, jsonb, varchar, index, uniqueIndex, boolean, customType, real } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { users } from "./models/auth";
@@ -27,6 +27,11 @@ export type CulturalContext = {
   etiquetteNotes?: string;
 };
 
+export type FoodPrediction = {
+  label: string;
+  score: number;
+};
+
 export const scanHistory = pgTable("scan_history", {
   id: serial("id").primaryKey(),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
@@ -34,7 +39,10 @@ export const scanHistory = pgTable("scan_history", {
   imageData: bytea("image_data"),
   isSimulated: boolean("is_simulated").notNull().default(false),
   detectedDish: text("detected_dish"),
+  confidence: real("confidence"),
+  topPredictions: jsonb("top_predictions").$type<FoodPrediction[]>(),
   ingredients: jsonb("ingredients").$type<string[]>(),
+  ingredientEstimateSource: text("ingredient_estimate_source"),
   riskLevel: text("risk_level"),
   detectedAllergens: jsonb("detected_allergens").$type<string[]>(),
   hiddenRisks: jsonb("hidden_risks").$type<string[]>(),

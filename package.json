@@ -10,12 +10,14 @@
     "start": "node --env-file-if-exists=.env --env-file-if-exists=.env.local dist/index.cjs",
     "check": "tsc",
     "db:push": "node --env-file-if-exists=.env --env-file-if-exists=.env.local ./node_modules/drizzle-kit/bin.cjs push",
-    "test:auth": "node --import tsx --test tests/auth.integration.test.ts"
+    "test:auth": "node --import tsx --test tests/auth.integration.test.ts",
+    "test:food": "node --import tsx --test tests/food-analysis.test.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",
     "@electric-sql/pglite-socket": "^0.3.3",
     "@hookform/resolvers": "^3.10.0",
+    "@huggingface/transformers": "^4.3.2",
     "@jridgewell/trace-mapping": "^0.3.25",
     "@neon/config": "^1.14.20",
     "@neon/env": "^2.1.23",

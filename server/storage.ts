@@ -2,7 +2,7 @@ import { db } from "./db";
 import { profiles, scanHistory, recipes, type InsertProfile, type InsertScanHistory, type InsertRecipe } from "@shared/schema";
 import { and, eq, desc } from "drizzle-orm";
 
-type ScanHistorySummary = Omit<typeof scanHistory.$inferSelect, "imageData">;
+type ScanHistorySummary = Omit<typeof scanHistory.$inferSelect, "imageData" | "topPredictions">;
 
 export interface IStorage {
   getProfile(userId: string): Promise<typeof profiles.$inferSelect | undefined>;
@@ -51,7 +51,9 @@ export class DatabaseStorage implements IStorage {
         imageUrl: scanHistory.imageUrl,
         isSimulated: scanHistory.isSimulated,
         detectedDish: scanHistory.detectedDish,
+        confidence: scanHistory.confidence,
         ingredients: scanHistory.ingredients,
+        ingredientEstimateSource: scanHistory.ingredientEstimateSource,
         riskLevel: scanHistory.riskLevel,
         detectedAllergens: scanHistory.detectedAllergens,
         hiddenRisks: scanHistory.hiddenRisks,
@@ -72,7 +74,9 @@ export class DatabaseStorage implements IStorage {
         imageUrl: scanHistory.imageUrl,
         isSimulated: scanHistory.isSimulated,
         detectedDish: scanHistory.detectedDish,
+        confidence: scanHistory.confidence,
         ingredients: scanHistory.ingredients,
+        ingredientEstimateSource: scanHistory.ingredientEstimateSource,
         riskLevel: scanHistory.riskLevel,
         detectedAllergens: scanHistory.detectedAllergens,
         hiddenRisks: scanHistory.hiddenRisks,

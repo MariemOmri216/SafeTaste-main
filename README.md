@@ -1,33 +1,34 @@
 # SafeTaste
 
-SafeTaste is an academic food-safety and ingredient-awareness prototype. Users
-can upload a meal photo, view a clearly labeled simulated sample analysis, and
-manage a food profile with allergies and dietary preferences. The project also
-provides predefined recipe ideas filtered against scan ingredients and the
-user's saved profile.
+SafeTaste is an academic food-awareness prototype. Users can upload a meal
+photo for on-server classification with a pretrained Food-101 model, review
+clearly labeled recipe-based ingredient estimates, and manage a food profile.
+The project also provides predefined recipe ideas filtered against saved
+allergies and dietary preferences.
 
-> **Demonstration notice:** The scanner does not analyze images or assess food
-> safety. It shows a predefined sample result. Do not rely on it for real
-> allergy or dietary decisions; always confirm ingredients and preparation
-> details with the food provider.
+> **Important:** Image classification can be wrong and cannot reveal exact or
+> hidden ingredients, recipes, or cross-contact. Ingredient lists are typical
+> recipe estimates, not image-confirmed facts. Do not use the scanner to decide
+> whether a meal is safe; confirm ingredients and preparation with the provider.
 
 ## Features
 
-- **Food scanning:** Capture or upload a photo to display a predefined,
-  clearly labeled sample ingredient result compared with the user's profile.
+- **Food scanning:** Capture or upload a photo to classify it into a likely
+  Food-101 category and compare a separate local recipe-reference estimate
+  with the user's saved allergy profile.
 - **Personal food profile:** Save allergies, dietary restrictions, preferences,
   and other food-related details.
-- **Scan history:** Review saved scan photos and simulated sample ingredients
-  and risk indicators. Uploaded photos are private to the account that
+- **Scan history:** Review saved scan photos, model confidence scores, recipe
+  estimates, and potential allergy matches. Uploaded photos are private to the account that
   owns each scan.
 - **Recipe ideas:** Generate recipe suggestions from scan ingredients and the
   user's saved allergies and dietary restrictions.
 - **Recipe visuals:** Recipe cards include illustrative food photography and
   ingredient maps. Photos are inspiration, not a guarantee of the suggested
   dish; maps present listed ingredients and do not verify them.
-- **Sample content:** Clearly marked stock-photo examples help demonstrate the
-  interface. All food-analysis output is sample data and never represents
-  image recognition.
+- **Model limits:** The classifier recognizes the 101 Food-101 categories and
+  can be uncertain or wrong, especially outside its training categories.
+  Confidence scores are model scores, not calibrated safety probabilities.
 - **Responsive interface:** Navigate and scan from desktop, tablet, or mobile
   layouts.
 
@@ -41,7 +42,8 @@ user's saved profile.
 | Database access | Drizzle ORM, PostgreSQL |
 | Local development database | PGlite (PostgreSQL-compatible) |
 | Authentication | Email/password, bcryptjs, express-session, PostgreSQL session storage |
-| Demonstration features | Predefined food analyses and recipe dataset; no AI provider |
+| Food classification | Transformers.js, ONNX Runtime, Apache-2.0 Swin fine-tuned on Food-101 |
+| Ingredient estimates | Local curated recipe-reference catalog; not image recognition |
 
 ## Project structure
 
@@ -70,7 +72,10 @@ npm install
 
 Copy `.env.example` to `.env`. No AI provider or API key is required. With no
 `DATABASE_URL`, the development stack uses a local PGlite database and requires
-no separate PostgreSQL server. The Neon CLI link stores credentials in the
+no separate PostgreSQL server. The Food-101 model weights are downloaded from
+Hugging Face on the first scan (about 60 MB for the quantized model) and cached
+in `.local-model-cache`; set `FOOD_MODEL_CACHE_DIR` to use another writable,
+persistent directory. The Neon CLI link stores credentials in the
 Git-ignored `.env.local`; when present, the development stack connects to that
 database instead of starting PGlite.
 
@@ -104,22 +109,35 @@ The authentication API provides `POST /api/auth/register`,
 Registration and login create PostgreSQL-backed server sessions; private
 endpoints require the session cookie.
 
-## Demonstration behavior
+## Food model and ingredient estimates
 
-The food scanner accepts and stores uploaded photos, then selects a predefined
-sample dish and compares its sample ingredients with the signed-in user's
-saved allergies. The upload is not sent to an image recognition model or any
-external provider. Results are marked **DEMONSTRATION / SIMULATED** and do not
-assess a real meal or identify its contents.
+The food scanner runs the open-source Food-101 ONNX classifier in the Express
+server. It does not send uploaded images to a hosted inference API. A low
+top-score is reported as unidentified rather than assigned an ingredient list.
+The Food-101 classes and confidence scores do not establish exact ingredients.
+Where a local recipe-reference estimate exists, the UI labels it separately
+and compares it with saved allergies. Those matches are potential matches in
+typical ingredients only—not confirmation of what is in the image.
+
+The local database schema stores the model confidence, top predictions, and
+ingredient-estimate source with each scan. Apply schema updates with
+`npm run db:push` before deploying this version.
+
+The Food-101 model card reports approximately 91% validation accuracy on its
+Food-101 validation set; this does not guarantee real-world performance. The
+classifier only knows the Food-101 categories. See the [model card](https://huggingface.co/onnx-community/swin-finetuned-food101-ONNX)
+and [ingredient estimate catalog](./server/food-ingredient-estimates.ts).
 
 Recipe ideas come from a predefined dataset, are filtered against saved
 allergies and supported dietary preferences, and are saved to the user's
-PostgreSQL account. Chat, image, and voice endpoints are demonstrations only;
+PostgreSQL account. Chat, image, and voice endpoints remain demonstrations;
 they do not call paid AI services.
 
 ## Local data and photos
 
 - PGlite database files are stored in `.local-db`.
+- Food-101 ONNX weights are cached in `.local-model-cache` unless
+  `FOOD_MODEL_CACHE_DIR` overrides it.
 - Uploaded scan photos and analysis records are stored in PostgreSQL and can
   only be retrieved by the account that owns the scan.
 - Older scans created before photo storage was enabled remain in history
@@ -136,9 +154,10 @@ npm run build     # Build the production client and server
 npm start         # Start the production build
 npm run db:push   # Apply the Drizzle schema (prefers DATABASE_URL_UNPOOLED)
 npm run test:auth # Test registration, login, logout, and authorization
+npm run test:food # Test low-confidence handling and ingredient matching
 ```
 
 Production requires `DATABASE_URL` and a random `SESSION_SECRET` of at least
 32 characters. Sessions are stored in PostgreSQL; cookies are HTTP-only,
-SameSite=Lax, and Secure in production. The application does not require an
-AI service or API key.
+SameSite=Lax, and Secure in production. The server needs outbound HTTPS access
+to Hugging Face when the model weights are not already cached.

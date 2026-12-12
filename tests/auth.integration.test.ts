@@ -10,7 +10,7 @@ import { after, before, test } from "node:test";
 import express from "express";
 import { PGlite } from "@electric-sql/pglite";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
-import { getDemonstrationAnalysis } from "../server/demo-data";
+import type { FoodPrediction } from "../server/food-classifier";
 
 let databaseDirectory: string | undefined;
 let database: PGlite | undefined;
@@ -88,7 +88,12 @@ before(async () => {
   app.use(express.json());
   setupAuth(app);
   httpServer = createHttpServer(app);
-  await registerRoutes(httpServer, app);
+  const testFoodPredictions: FoodPrediction[] = [
+    { label: "pizza", score: 0.92 },
+    { label: "hamburger", score: 0.04 },
+    { label: "sushi", score: 0.02 },
+  ];
+  await registerRoutes(httpServer, app, async () => testFoodPredictions);
   await new Promise<void>((resolve, reject) => {
     httpServer!.once("error", reject);
     httpServer!.listen(0, "127.0.0.1", resolve);
@@ -222,7 +227,7 @@ test("registration, login, logout, session security, and per-user access", async
     method: "POST",
     cookie: aliceCookie,
     body: {
-      allergies: ["sesame"],
+      allergies: ["wheat"],
       dietaryRestrictions: ["vegan"],
       medicalConditions: [],
     },
@@ -230,57 +235,60 @@ test("registration, login, logout, session security, and per-user access", async
   assert.equal(profileUpdate.status, 200);
   const aliceProfile = await profileUpdate.json() as { userId: string; allergies: string[] };
   assert.equal(aliceProfile.userId, alice.id);
-  assert.deepEqual(aliceProfile.allergies, ["sesame"]);
+  assert.deepEqual(aliceProfile.allergies, ["wheat"]);
 
   const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-  let scanImage = Buffer.concat([pngSignature, Buffer.from([0])]);
-  for (let suffix = 0; suffix < 256; suffix += 1) {
-    const candidate = Buffer.concat([pngSignature, Buffer.from([suffix])]);
-    if (getDemonstrationAnalysis(candidate, ["sesame"]).detectedAllergens.length > 0) {
-      scanImage = candidate;
-      break;
-    }
-  }
+  const scanImage = Buffer.concat([pngSignature, Buffer.from([0])]);
   const scanResponse = await request("/api/scan/analyze", {
     cookie: aliceCookie,
     body: { imageBase64: scanImage.toString("base64") },
   });
   assert.equal(scanResponse.status, 200);
   const scanResult = await scanResponse.json() as {
-    analysisMode: string;
-    detectedAllergens: string[];
+    detectedDish: string | null;
+    confidence: number | null;
+    ingredients: string[];
+    ingredientEstimateSource: string | null;
+    potentialAllergyMatches: string[];
     riskLevel: string;
     recommendation: string;
   };
-  assert.equal(scanResult.analysisMode, "SIMULATED");
-  assert.equal(scanResult.riskLevel, "DANGER");
-  assert.deepEqual(scanResult.detectedAllergens, ["sesame"]);
-  assert.match(scanResult.recommendation, /DEMONSTRATION ONLY/);
+  assert.equal(scanResult.detectedDish, "Pizza");
+  assert.equal(scanResult.confidence, 0.92);
+  assert.equal("analysisMode" in scanResult, false);
+  assert.equal("predictions" in scanResult, false);
+  assert.ok(scanResult.ingredients.includes("Wheat crust"));
+  assert.match(scanResult.ingredientEstimateSource ?? "", /recipe catalog/);
+  assert.deepEqual(scanResult.potentialAllergyMatches, ["wheat"]);
+  assert.equal(scanResult.riskLevel, "POTENTIAL_ALLERGEN_MATCH");
+  assert.match(scanResult.recommendation, /not ingredient confirmation/i);
 
   const aliceHistory = await request("/api/scan/history", { cookie: aliceCookie });
   const historyRows = await aliceHistory.json() as Array<Record<string, unknown> & { id: number }>;
   assert.equal(historyRows.length, 1);
-  assert.equal(historyRows[0].isSimulated, true);
+  assert.equal(historyRows[0].isSimulated, false);
+  assert.equal(historyRows[0].confidence, 0.92);
   assert.equal("imageData" in historyRows[0], false);
+  assert.equal("topPredictions" in historyRows[0], false);
   const savedImage = await request(`/api/scan/history/${historyRows[0].id}/image`, {
     cookie: aliceCookie,
   });
   assert.equal(savedImage.status, 200);
   assert.deepEqual(Buffer.from(await savedImage.arrayBuffer()), scanImage);
 
-  const demoRecipes = await request("/api/recipes/generate", {
+  const generatedRecipes = await request("/api/recipes/generate", {
     cookie: aliceCookie,
-    body: { ingredients: scanResult.detectedAllergens },
+    body: { ingredients: scanResult.ingredients },
   });
-  assert.equal(demoRecipes.status, 200);
-  const savedRecipes = await demoRecipes.json() as Array<{
+  assert.equal(generatedRecipes.status, 200);
+  const savedRecipes = await generatedRecipes.json() as Array<{
     userId: string;
     ingredients: string[];
   }>;
   assert.ok(savedRecipes.length > 0);
   assert.ok(savedRecipes.every((recipe) => recipe.userId === alice.id));
   assert.ok(savedRecipes.every((recipe) =>
-    !recipe.ingredients.some((ingredient) => /sesame|tahini/i.test(ingredient)),
+    !recipe.ingredients.some((ingredient) => /wheat|gluten/i.test(ingredient)),
   ));
 
   const bobRegistration = await request("/api/auth/register", {

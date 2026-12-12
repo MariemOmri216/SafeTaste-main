@@ -66,7 +66,7 @@ export function ProfilePage() {
           </div>
         </div>
         <p className="mt-4 max-w-2xl leading-relaxed text-muted-foreground">
-          Keep your allergies and dietary needs up to date. SafeTaste compares these details with demonstration samples and recipe ideas.
+          Keep your allergies and dietary needs up to date. SafeTaste compares these details with available recipe-based ingredient estimates and recipe ideas.
         </p>
       </div>
 

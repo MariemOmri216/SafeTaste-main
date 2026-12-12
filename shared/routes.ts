@@ -80,19 +80,18 @@ export const api = {
       input: z.object({ imageBase64: z.string().min(1).max(16_777_216) }),
       responses: {
         200: z.object({
-          analysisMode: z.literal("SIMULATED"),
-          detectedDish: z.string(),
+          detectedDish: z.string().nullable(),
+          confidence: z.number().min(0).max(1).nullable(),
           ingredients: z.array(z.string()),
-          riskLevel: z.enum(['SAFE', 'CAUTION', 'DANGER']),
-          detectedAllergens: z.array(z.string()),
-          hiddenRisks: z.array(z.string()),
+          ingredientEstimateSource: z.string().nullable(),
+          potentialAllergyMatches: z.array(z.string()),
+          riskLevel: z.enum([
+            'POTENTIAL_ALLERGEN_MATCH',
+            'NO_POTENTIAL_MATCH',
+            'NO_INGREDIENT_ESTIMATE',
+            'UNIDENTIFIED',
+          ]),
           recommendation: z.string(),
-          culturalContext: z.object({
-            country: z.string().optional(),
-            originRegion: z.string().optional(),
-            traditionalContext: z.string().optional(),
-            etiquetteNotes: z.string().optional(),
-          }).optional(),
         }),
       }
     },
@@ -100,7 +99,7 @@ export const api = {
       method: 'GET' as const,
       path: '/api/scan/history' as const,
       responses: {
-        200: z.array(z.custom<typeof scanHistory.$inferSelect>()),
+        200: z.array(z.custom<Omit<typeof scanHistory.$inferSelect, "imageData" | "topPredictions">>()),
       }
     }
   },

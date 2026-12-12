@@ -7,7 +7,9 @@ import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
 import { DEMO_RECIPES } from "@shared/demo-data";
-import { getDemonstrationAnalysis, getRecipeOverlap, recipeMatchesPreferences } from "./demo-data";
+import { getRecipeOverlap, recipeMatchesPreferences } from "./demo-data";
+import { analyzeFoodPredictions } from "./food-analysis";
+import { classifyFoodImage, type FoodPrediction } from "./food-classifier";
 import { isAuthenticated } from "./auth";
 import { registerAuthRoutes } from "./auth-routes";
 import { registerChatRoutes } from "./replit_integrations/chat/routes";
@@ -42,7 +44,8 @@ function decodeScanImage(base64: string) {
 
 export async function registerRoutes(
   httpServer: Server,
-  app: Express
+  app: Express,
+  runFoodClassifier: (imageBytes: Buffer) => Promise<FoodPrediction[]> = classifyFoodImage,
 ): Promise<Server> {
   // Register integration routes
   registerAuthRoutes(app);
@@ -88,24 +91,42 @@ export async function registerRoutes(
       return res.status(400).json({ message: "Upload a valid JPEG, PNG, or WebP image smaller than 12 MB." });
     }
 
+    let predictions: FoodPrediction[];
+    try {
+      predictions = await runFoodClassifier(image.buffer);
+    } catch (error) {
+      console.error("Food image classification failed:", error);
+      return res.status(503).json({
+        message: "Food classification is temporarily unavailable. Please try again later.",
+      });
+    }
+
     const profile = await storage.getProfile(userId);
-    const result = api.scan.analyze.responses[200].parse(
-      getDemonstrationAnalysis(image.buffer, profile?.allergies ?? []),
-    );
+    const analysis = analyzeFoodPredictions(predictions, profile?.allergies ?? []);
+    const result = api.scan.analyze.responses[200].parse({
+      detectedDish: analysis.detectedDish,
+      confidence: analysis.detectedDish ? analysis.confidence : null,
+      ingredients: analysis.ingredients,
+      ingredientEstimateSource: analysis.ingredientEstimateSource,
+      potentialAllergyMatches: analysis.potentialAllergyMatches,
+      riskLevel: analysis.riskLevel,
+      recommendation: analysis.recommendation,
+    });
     const imageFileName = `${randomUUID()}.${image.extension}`;
     try {
       await storage.createScanHistory({
         userId,
         imageUrl: imageFileName,
         imageData: image.buffer,
-        isSimulated: true,
+        isSimulated: false,
         detectedDish: result.detectedDish,
+        confidence: analysis.confidence,
+        topPredictions: analysis.predictions,
         ingredients: result.ingredients,
+        ingredientEstimateSource: result.ingredientEstimateSource,
         riskLevel: result.riskLevel,
-        detectedAllergens: result.detectedAllergens,
-        hiddenRisks: result.hiddenRisks,
+        detectedAllergens: result.potentialAllergyMatches,
         recommendation: result.recommendation,
-        culturalContext: result.culturalContext,
       });
     } catch (error) {
       console.error("Unable to save scan history:", error);
