@@ -1,39 +1,29 @@
 import type { Express, Request, Response } from "express";
-import { getAIConfigurationError, getOpenAIClient } from "../../ai";
+import { z } from "zod";
 import { isAuthenticated } from "../../auth";
+
+const DEMO_IMAGES = [
+  "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=1024&h=1024&fit=crop&auto=format&q=85",
+  "https://images.unsplash.com/photo-1490645935967-10de6ba17061?w=1024&h=1024&fit=crop&auto=format&q=85",
+  "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=1024&h=1024&fit=crop&auto=format&q=85",
+];
 
 export function registerImageRoutes(app: Express): void {
   app.post("/api/generate-image", isAuthenticated, async (req: Request, res: Response) => {
-    try {
-      const { prompt, size = "1024x1024" } = req.body;
-
-      if (!prompt) {
-        return res.status(400).json({ error: "Prompt is required" });
-      }
-
-      const response = await getOpenAIClient().images.generate({
-        model: "gpt-image-1",
-        prompt,
-        n: 1,
-        size: size as "1024x1024" | "512x512" | "256x256",
-      });
-
-      const imageData = response.data?.[0];
-      if (!imageData) {
-        return res.status(502).json({ error: "AI provider returned no image" });
-      }
-      res.json({
-        url: imageData.url,
-        b64_json: imageData.b64_json,
-      });
-    } catch (error) {
-      console.error("Error generating image:", error);
-      const configurationError = getAIConfigurationError(error);
-      if (configurationError) {
-        return res.status(503).json({ error: configurationError });
-      }
-      res.status(500).json({ error: "Failed to generate image" });
+    const parsed = z.object({ prompt: z.string().trim().min(1).max(500) }).safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: "A valid prompt is required." });
     }
+
+    const imageIndex = [...parsed.data.prompt].reduce(
+      (sum, character) => (sum + character.charCodeAt(0)) % DEMO_IMAGES.length,
+      0,
+    );
+    return res.json({
+      url: DEMO_IMAGES[imageIndex],
+      demonstration: true,
+      message: "This is a stock demonstration image, not AI-generated content.",
+    });
   });
 }
 

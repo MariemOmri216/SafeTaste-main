@@ -1,4 +1,4 @@
-import { pgTable, serial, text, integer, timestamp, jsonb, varchar, index, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, integer, timestamp, jsonb, varchar, index, uniqueIndex, boolean, customType } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { users } from "./models/auth";
@@ -16,6 +16,10 @@ export const profiles = pgTable("profiles", {
   languagePreference: text("language_preference").notNull().default("en"),
 }, (table) => [uniqueIndex("profiles_user_id_unique").on(table.userId)]);
 
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType: () => "bytea",
+});
+
 export type CulturalContext = {
   country?: string;
   originRegion?: string;
@@ -27,6 +31,8 @@ export const scanHistory = pgTable("scan_history", {
   id: serial("id").primaryKey(),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   imageUrl: text("image_url").notNull(),
+  imageData: bytea("image_data"),
+  isSimulated: boolean("is_simulated").notNull().default(false),
   detectedDish: text("detected_dish"),
   ingredients: jsonb("ingredients").$type<string[]>(),
   riskLevel: text("risk_level"),

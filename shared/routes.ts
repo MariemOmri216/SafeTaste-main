@@ -80,6 +80,7 @@ export const api = {
       input: z.object({ imageBase64: z.string().min(1).max(16_777_216) }),
       responses: {
         200: z.object({
+          analysisMode: z.literal("SIMULATED"),
           detectedDish: z.string(),
           ingredients: z.array(z.string()),
           riskLevel: z.enum(['SAFE', 'CAUTION', 'DANGER']),
@@ -107,7 +108,7 @@ export const api = {
     generate: {
       method: 'POST' as const,
       path: '/api/recipes/generate' as const,
-      input: z.object({ ingredients: z.array(z.string()) }),
+      input: z.object({ ingredients: z.array(z.string().trim().min(1).max(100)).min(1).max(50) }),
       responses: {
         200: z.array(z.custom<typeof recipes.$inferSelect>()),
       }

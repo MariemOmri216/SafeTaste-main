@@ -66,7 +66,7 @@ export function ProfilePage() {
           </div>
         </div>
         <p className="mt-4 max-w-2xl leading-relaxed text-muted-foreground">
-          Keep your allergies and dietary needs up to date. SafeTaste uses this information to personalize food scan results.
+          Keep your allergies and dietary needs up to date. SafeTaste compares these details with demonstration samples and recipe ideas.
         </p>
       </div>
 

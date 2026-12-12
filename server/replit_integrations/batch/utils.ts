@@ -5,27 +5,8 @@ import pRetry, { AbortError } from "p-retry";
  * Batch Processing Utilities
  *
  * This module provides a generic batch processing function with built-in
- * rate limiting and automatic retries. Use it for any task that requires
- * processing multiple items through an LLM or external API.
+ * rate limiting and automatic retries.
  *
- * USAGE:
- * ```typescript
- * import { batchProcess, isRateLimitError } from "./replit_integrations/batch";
- *
- * const results = await batchProcess(
- *   artworks,
- *   async (artwork) => {
- *     // Your custom LLM logic here
- *     const response = await openai.chat.completions.create({
- *       model: "gpt-5.1",
- *       messages: [{ role: "user", content: `Categorize: ${artwork.name}` }],
- *       response_format: { type: "json_object" },
- *     });
- *     return JSON.parse(response.choices[0]?.message?.content || "{}");
- *   },
- *   { concurrency: 2, retries: 5 }
- * );
- * ```
  */
 
 export interface BatchOptions {
@@ -42,7 +23,7 @@ export interface BatchOptions {
 }
 
 /**
- * Check if an error is a rate limit or quota violation.
+ * Check if an error indicates a rate limit or quota violation.
  * Use this in custom error handling if needed.
  */
 export function isRateLimitError(error: unknown): boolean {
@@ -56,26 +37,13 @@ export function isRateLimitError(error: unknown): boolean {
 }
 
 /**
- * Process items in batches with rate limiting and automatic retries.
+ * Process items in batches with concurrency limits and automatic retries.
  *
  * @param items - Array of items to process
- * @param processor - Async function to process each item (write your LLM logic here)
+ * @param processor - Async function to process each item
  * @param options - Concurrency and retry settings
  * @returns Promise resolving to array of results in the same order as input
  *
- * @example
- * // Process CSV artwork data with custom categorization
- * const categorized = await batchProcess(
- *   csvRows,
- *   async (row) => {
- *     const response = await openai.chat.completions.create({
- *       model: "gpt-5.1", // the newest OpenAI model
- *       messages: [{ role: "user", content: `Categorize artwork: ${row.name}` }],
- *       response_format: { type: "json_object" },
- *     });
- *     return { ...row, category: JSON.parse(response.choices[0]?.message?.content || "{}") };
- *   }
- * );
  */
 export async function batchProcess<T, R>(
   items: T[],

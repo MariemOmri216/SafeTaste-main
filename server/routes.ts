@@ -1,12 +1,13 @@
 import express, { type Express } from "express";
 import type { Server } from "http";
-import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { join, resolve } from "node:path";
 import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
-import { getAIConfigurationError, getOpenAIClient } from "./ai";
+import { DEMO_RECIPES } from "@shared/demo-data";
+import { getDemonstrationAnalysis, getRecipeOverlap, recipeMatchesPreferences } from "./demo-data";
 import { isAuthenticated } from "./auth";
 import { registerAuthRoutes } from "./auth-routes";
 import { registerChatRoutes } from "./replit_integrations/chat/routes";
@@ -87,68 +88,26 @@ export async function registerRoutes(
       return res.status(400).json({ message: "Upload a valid JPEG, PNG, or WebP image smaller than 12 MB." });
     }
 
-    let result: z.infer<typeof api.scan.analyze.responses[200]>;
-    try {
-      const profile = await storage.getProfile(userId);
-      const allergies = profile?.allergies || [];
-      const dietary = profile?.dietaryRestrictions || [];
-      const response = await getOpenAIClient().chat.completions.create({
-        model: "gpt-5.2",
-        response_format: { type: "json_object" },
-        messages: [
-          {
-            role: "system",
-            content: `You are an AI Food Intelligence platform. Analyze the food image. The user has the following allergies: ${allergies.join(', ')} and dietary restrictions: ${dietary.join(', ')}. Return a JSON object EXACTLY matching this schema: 
-            { "detectedDish": "Name of dish", "ingredients": ["ing1", "ing2"], "riskLevel": "SAFE" | "CAUTION" | "DANGER", "detectedAllergens": ["allergen1"], "hiddenRisks": ["hidden risk 1"], "recommendation": "Text recommendation", "culturalContext": { "country": "Country", "originRegion": "Region", "traditionalContext": "Text", "etiquetteNotes": "Text" } }
-            Risk level must be DANGER if any allergen is detected, CAUTION if there are hidden risks, SAFE otherwise.`
-          },
-          {
-            role: "user",
-            content: [
-              { type: "image_url", image_url: { url: `data:${image.contentType};base64,${parsedInput.data.imageBase64}` } }
-            ]
-          }
-        ]
-      });
-      
-      result = api.scan.analyze.responses[200].parse(
-        JSON.parse(response.choices[0].message?.content || "{}"),
-      );
-    } catch (err) {
-      console.error(err);
-      const configurationError = getAIConfigurationError(err);
-      if (configurationError) {
-        return res.status(503).json({ message: configurationError });
-      }
-      return res.status(500).json({ message: "Analysis failed. Please try again." });
-    }
-
+    const profile = await storage.getProfile(userId);
+    const result = api.scan.analyze.responses[200].parse(
+      getDemonstrationAnalysis(image.buffer, profile?.allergies ?? []),
+    );
     const imageFileName = `${randomUUID()}.${image.extension}`;
-    const imagePath = join(scanImageDirectory, imageFileName);
-    let imageWritten = false;
     try {
-      await mkdir(scanImageDirectory, { recursive: true });
-      await writeFile(imagePath, image.buffer, { flag: "wx", mode: 0o600 });
-      imageWritten = true;
       await storage.createScanHistory({
         userId,
         imageUrl: imageFileName,
+        imageData: image.buffer,
+        isSimulated: true,
         detectedDish: result.detectedDish,
         ingredients: result.ingredients,
         riskLevel: result.riskLevel,
         detectedAllergens: result.detectedAllergens,
         hiddenRisks: result.hiddenRisks,
         recommendation: result.recommendation,
-        culturalContext: result.culturalContext
+        culturalContext: result.culturalContext,
       });
     } catch (error) {
-      if (imageWritten) {
-        try {
-          await unlink(imagePath);
-        } catch (cleanupError) {
-          console.error("Unable to remove an unlinked scan image:", cleanupError);
-        }
-      }
       console.error("Unable to save scan history:", error);
       return res.status(500).json({ message: "Analysis completed, but the scan could not be saved to history." });
     }
@@ -168,7 +127,7 @@ export async function registerRoutes(
       return res.status(400).json({ message: "Invalid scan ID." });
     }
 
-    const scan = await storage.getScanHistoryItem(req.session.userId!, scanId);
+    const scan = await storage.getScanImage(req.session.userId!, scanId);
     if (!scan || !/^[0-9a-f-]{36}\.(jpg|png|webp)$/i.test(scan.imageUrl)) {
       return res.status(404).json({ message: "Scan photo not found." });
     }
@@ -179,6 +138,13 @@ export async function registerRoutes(
       : extension === "png"
         ? "image/png"
         : "image/webp";
+    if (scan.imageData) {
+      res.setHeader("Content-Type", contentType);
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Cache-Control", "private, no-store");
+      return res.send(scan.imageData);
+    }
+
     try {
       const imageBuffer = await readFile(join(scanImageDirectory, scan.imageUrl));
       res.setHeader("Content-Type", contentType);
@@ -202,63 +168,57 @@ export async function registerRoutes(
   app.post(api.recipes.generate.path, isAuthenticated, async (req: any, res) => {
     const userId = req.session.userId!;
     try {
-      const input = api.recipes.generate.input.parse(req.body);
+      const input = api.recipes.generate.input.safeParse(req.body);
+      if (!input.success) {
+        return res.status(400).json({
+          message: input.error.issues[0]?.message ?? "Invalid recipe ingredients.",
+        });
+      }
+
       const profile = await storage.getProfile(userId);
       const allergies = profile?.allergies ?? [];
       const dietaryRestrictions = profile?.dietaryRestrictions ?? [];
-      
-      const response = await getOpenAIClient().chat.completions.create({
-        model: "gpt-5.2",
-        response_format: { type: "json_object" },
-        messages: [
-          {
-            role: "system",
-            content: `Generate up to 3 recipe ideas from the available ingredients to prevent food waste. Respect the user's saved allergies and dietary restrictions: never intentionally include a listed allergen or an ingredient that conflicts with a restriction. If there are not enough suitable options, return fewer recipes. Do not claim a recipe is guaranteed safe; ingredient labels and cross-contact must still be checked. Return JSON: { "recipes": [{ "name": "Name", "ingredients": ["ing1"], "instructions": "steps...", "prepTime": "15 mins", "sustainabilityScore": 85, "carbonImpactSaved": "1.2 kg CO2" }] }`
-          },
-          {
-            role: "user",
-            content: `Available ingredients: ${input.ingredients.join(", ")}\nSaved allergies: ${allergies.join(", ") || "none listed"}\nDietary restrictions and preferences: ${dietaryRestrictions.join(", ") || "none listed"}`
-          }
-        ]
-      });
-      
-      const result = JSON.parse(response.choices[0].message?.content || "{}");
-      const generatedRecipes = (Array.isArray(result.recipes) ? result.recipes : [])
-        .filter((recipe: any) =>
-          recipe &&
-          typeof recipe.name === "string" &&
-          Array.isArray(recipe.ingredients) &&
-          recipe.ingredients.every((ingredient: unknown) => typeof ingredient === "string") &&
-          typeof recipe.instructions === "string" &&
-          !allergies.some((allergen) =>
-            recipe.ingredients.some((ingredient: string) =>
-              ingredient.toLowerCase().includes(allergen.trim().toLowerCase()),
-            ),
-          ),
-        );
-      
+
+      const candidates = DEMO_RECIPES
+        .filter((recipe) => recipeMatchesPreferences(
+          recipe,
+          allergies,
+          dietaryRestrictions,
+        ))
+        .map((recipe) => ({
+          recipe,
+          overlap: getRecipeOverlap(recipe, input.data.ingredients),
+        }))
+        .sort((left, right) => right.overlap - left.overlap)
+        .slice(0, 3);
+
       const savedRecipes = [];
-      for (const recipe of generatedRecipes) {
+      const existingRecipes = await storage.getRecipes(userId);
+      for (const { recipe } of candidates) {
+        const existing = existingRecipes.find(
+          (saved) => saved.name.toLowerCase() === recipe.name.toLowerCase(),
+        );
+        if (existing) {
+          savedRecipes.push(existing);
+          continue;
+        }
+
         const saved = await storage.createRecipe({
           userId,
           name: recipe.name,
-          ingredients: recipe.ingredients,
+          ingredients: [...recipe.ingredients],
           instructions: recipe.instructions,
           prepTime: recipe.prepTime,
-          sustainabilityScore: recipe.sustainabilityScore,
-          carbonImpactSaved: recipe.carbonImpactSaved
+          sustainabilityScore: null,
+          carbonImpactSaved: null,
         });
         savedRecipes.push(saved);
       }
-      
+
       res.json(savedRecipes);
-    } catch (err) {
-      console.error(err);
-      const configurationError = getAIConfigurationError(err);
-      if (configurationError) {
-        return res.status(503).json({ message: configurationError });
-      }
-      res.status(500).json({ message: "Recipe generation failed" });
+    } catch (error) {
+      console.error("Unable to save demonstration recipes:", error);
+      res.status(500).json({ message: "Recipe suggestions could not be saved." });
     }
   });
 

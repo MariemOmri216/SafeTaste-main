@@ -1,6 +1,6 @@
 import type { Express, Request, Response } from "express";
+import { z } from "zod";
 import { chatStorage } from "./storage";
-import { getAIConfigurationError, getOpenAIClient } from "../../ai";
 import { isAuthenticated } from "../../auth";
 
 export function registerChatRoutes(app: Express): void {
@@ -67,7 +67,11 @@ export function registerChatRoutes(app: Express): void {
   app.post("/api/conversations/:id/messages", async (req: Request, res: Response) => {
     try {
       const conversationId = parseInt(String(req.params.id), 10);
-      const { content } = req.body;
+      const parsed = z.object({ content: z.string().trim().min(1).max(4000) }).safeParse(req.body);
+      if (!Number.isSafeInteger(conversationId) || conversationId <= 0 || !parsed.success) {
+        return res.status(400).json({ error: "A valid conversation and message are required." });
+      }
+      const { content } = parsed.data;
 
       // Save user message
       const userMessage = await chatStorage.createMessage(
@@ -80,57 +84,28 @@ export function registerChatRoutes(app: Express): void {
         return res.status(404).json({ error: "Conversation not found" });
       }
 
-      // Get conversation history for context
-      const messages = await chatStorage.getMessagesByConversation(
-        conversationId,
-        req.session.userId!,
-      );
-      const chatMessages = messages.map((m) => ({
-        role: m.role as "user" | "assistant",
-        content: m.content,
-      }));
+      const assistantContent =
+        "DEMONSTRATION RESPONSE: SafeTaste does not use a language model. " +
+        "Check ingredient labels and confirm preparation details with the food provider.";
 
       // Set up SSE
       res.setHeader("Content-Type", "text/event-stream");
       res.setHeader("Cache-Control", "no-cache");
       res.setHeader("Connection", "keep-alive");
 
-      // Stream response from OpenAI
-      const stream = await getOpenAIClient().chat.completions.create({
-        model: "gpt-5.1",
-        messages: chatMessages,
-        stream: true,
-        max_completion_tokens: 8192,
-      });
+      res.write(`data: ${JSON.stringify({ content: assistantContent })}\n\n`);
 
-      let fullResponse = "";
-
-      for await (const chunk of stream) {
-        const content = chunk.choices[0]?.delta?.content || "";
-        if (content) {
-          fullResponse += content;
-          res.write(`data: ${JSON.stringify({ content })}\n\n`);
-        }
-      }
-
-      // Save assistant message
       await chatStorage.createMessage(
         conversationId,
         req.session.userId!,
         "assistant",
-        fullResponse,
+        assistantContent,
       );
 
       res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
       res.end();
     } catch (error) {
       console.error("Error sending message:", error);
-      const configurationError = getAIConfigurationError(error);
-      if (configurationError && !res.headersSent) {
-        res.status(503).json({ error: configurationError });
-        return;
-      }
-      // Check if headers already sent (SSE streaming started)
       if (res.headersSent) {
         res.write(`data: ${JSON.stringify({ error: "Failed to send message" })}\n\n`);
         res.end();

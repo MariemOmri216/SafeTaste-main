@@ -10,6 +10,7 @@ import { after, before, test } from "node:test";
 import express from "express";
 import { PGlite } from "@electric-sql/pglite";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
+import { getDemonstrationAnalysis } from "../server/demo-data";
 
 let databaseDirectory: string | undefined;
 let database: PGlite | undefined;
@@ -72,6 +73,7 @@ before(async () => {
   process.env.DATABASE_URL = `postgresql://postgres:postgres@127.0.0.1:${postgresPort}/postgres`;
   process.env.SESSION_SECRET = "test-session-secret-long-enough-for-production";
   process.env.NODE_ENV = "production";
+  process.env.SCAN_IMAGE_DIR = join(databaseDirectory, "scan-images");
 
   await pushSchema();
 
@@ -220,15 +222,66 @@ test("registration, login, logout, session security, and per-user access", async
     method: "POST",
     cookie: aliceCookie,
     body: {
-      allergies: ["peanuts"],
-      dietaryRestrictions: [],
+      allergies: ["sesame"],
+      dietaryRestrictions: ["vegan"],
       medicalConditions: [],
     },
   });
   assert.equal(profileUpdate.status, 200);
   const aliceProfile = await profileUpdate.json() as { userId: string; allergies: string[] };
   assert.equal(aliceProfile.userId, alice.id);
-  assert.deepEqual(aliceProfile.allergies, ["peanuts"]);
+  assert.deepEqual(aliceProfile.allergies, ["sesame"]);
+
+  const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  let scanImage = Buffer.concat([pngSignature, Buffer.from([0])]);
+  for (let suffix = 0; suffix < 256; suffix += 1) {
+    const candidate = Buffer.concat([pngSignature, Buffer.from([suffix])]);
+    if (getDemonstrationAnalysis(candidate, ["sesame"]).detectedAllergens.length > 0) {
+      scanImage = candidate;
+      break;
+    }
+  }
+  const scanResponse = await request("/api/scan/analyze", {
+    cookie: aliceCookie,
+    body: { imageBase64: scanImage.toString("base64") },
+  });
+  assert.equal(scanResponse.status, 200);
+  const scanResult = await scanResponse.json() as {
+    analysisMode: string;
+    detectedAllergens: string[];
+    riskLevel: string;
+    recommendation: string;
+  };
+  assert.equal(scanResult.analysisMode, "SIMULATED");
+  assert.equal(scanResult.riskLevel, "DANGER");
+  assert.deepEqual(scanResult.detectedAllergens, ["sesame"]);
+  assert.match(scanResult.recommendation, /DEMONSTRATION ONLY/);
+
+  const aliceHistory = await request("/api/scan/history", { cookie: aliceCookie });
+  const historyRows = await aliceHistory.json() as Array<Record<string, unknown> & { id: number }>;
+  assert.equal(historyRows.length, 1);
+  assert.equal(historyRows[0].isSimulated, true);
+  assert.equal("imageData" in historyRows[0], false);
+  const savedImage = await request(`/api/scan/history/${historyRows[0].id}/image`, {
+    cookie: aliceCookie,
+  });
+  assert.equal(savedImage.status, 200);
+  assert.deepEqual(Buffer.from(await savedImage.arrayBuffer()), scanImage);
+
+  const demoRecipes = await request("/api/recipes/generate", {
+    cookie: aliceCookie,
+    body: { ingredients: scanResult.detectedAllergens },
+  });
+  assert.equal(demoRecipes.status, 200);
+  const savedRecipes = await demoRecipes.json() as Array<{
+    userId: string;
+    ingredients: string[];
+  }>;
+  assert.ok(savedRecipes.length > 0);
+  assert.ok(savedRecipes.every((recipe) => recipe.userId === alice.id));
+  assert.ok(savedRecipes.every((recipe) =>
+    !recipe.ingredients.some((ingredient) => /sesame|tahini/i.test(ingredient)),
+  ));
 
   const bobRegistration = await request("/api/auth/register", {
     body: {
@@ -262,6 +315,14 @@ test("registration, login, logout, session security, and per-user access", async
   const bobHistory = await request("/api/scan/history", { cookie: bobCookie });
   assert.equal(bobHistory.status, 200);
   assert.deepEqual(await bobHistory.json(), []);
+  const bobRecipes = await request("/api/recipes", { cookie: bobCookie });
+  assert.equal(bobRecipes.status, 200);
+  assert.deepEqual(await bobRecipes.json(), []);
+  const unauthorizedScanImage = await request(
+    `/api/scan/history/${historyRows[0].id}/image`,
+    { cookie: bobCookie },
+  );
+  assert.equal(unauthorizedScanImage.status, 404);
 
   const logout = await request("/api/auth/logout", {
     method: "POST",

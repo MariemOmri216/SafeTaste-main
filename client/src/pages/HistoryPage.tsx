@@ -103,7 +103,7 @@ export function HistoryPage() {
           <p className="text-sm font-semibold text-primary">YOUR MEAL JOURNAL</p>
           <h1 className="mt-1 text-3xl font-semibold">Scan history</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Your saved meal photos, detected ingredients, and personalized food-safety notes.
+            Your saved meal photos and simulated sample results. Photos are not analyzed by image recognition.
           </p>
         </div>
         <Button asChild className="rounded-xl">
@@ -123,7 +123,7 @@ export function HistoryPage() {
             <div>
               <h2 className="font-semibold">Your food profile</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Saved allergies and dietary preferences are used for your real scans and recipe ideas.
+                Saved allergies and dietary preferences are compared with predefined sample ingredients.
               </p>
             </div>
           </div>
@@ -170,9 +170,9 @@ export function HistoryPage() {
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-secondary text-primary">
               <History className="h-7 w-7" />
             </div>
-            <h3 className="mt-4 text-xl font-semibold">Your first real scan will appear here</h3>
+            <h3 className="mt-4 text-xl font-semibold">Your first demonstration scan will appear here</h3>
             <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
-              Scan a meal to save its photo, detected ingredients, and food-safety assessment to your private history.
+              Upload a meal photo to save it with a clearly labeled sample result in your private history.
             </p>
             <Button asChild className="mt-5 rounded-xl">
               <Link href="/">Start a scan</Link>
@@ -220,6 +220,11 @@ export function HistoryPage() {
                         {scan.riskLevel || "REVIEW"}
                       </Badge>
                     </div>
+                    {scan.isSimulated && (
+                      <Badge variant="outline" className="mt-2 rounded-full border-caution/30 bg-caution/5 text-caution">
+                        DEMONSTRATION / SIMULATED
+                      </Badge>
+                    )}
                     <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
                       <CalendarDays className="h-3.5 w-3.5" />
                       {scannedLabel}
@@ -235,7 +240,7 @@ export function HistoryPage() {
                     {scan.recommendation && (
                       <div className="mt-4 rounded-xl border border-border bg-secondary/60 p-3">
                         <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                          Food-safety assessment
+                          Simulated sample note
                         </h4>
                         <p className="mt-1.5 text-sm leading-relaxed">{scan.recommendation}</p>
                       </div>

@@ -2,12 +2,14 @@ import { db } from "./db";
 import { profiles, scanHistory, recipes, type InsertProfile, type InsertScanHistory, type InsertRecipe } from "@shared/schema";
 import { and, eq, desc } from "drizzle-orm";
 
+type ScanHistorySummary = Omit<typeof scanHistory.$inferSelect, "imageData">;
+
 export interface IStorage {
   getProfile(userId: string): Promise<typeof profiles.$inferSelect | undefined>;
   upsertProfile(userId: string, profile: Partial<InsertProfile>): Promise<typeof profiles.$inferSelect>;
   
-  getScanHistory(userId: string): Promise<(typeof scanHistory.$inferSelect)[]>;
-  getScanHistoryItem(userId: string, scanId: number): Promise<typeof scanHistory.$inferSelect | undefined>;
+  getScanHistory(userId: string): Promise<ScanHistorySummary[]>;
+  getScanHistoryItem(userId: string, scanId: number): Promise<ScanHistorySummary | undefined>;
   createScanHistory(scan: InsertScanHistory): Promise<typeof scanHistory.$inferSelect>;
   
   getRecipes(userId: string): Promise<(typeof recipes.$inferSelect)[]>;
@@ -42,15 +44,56 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getScanHistory(userId: string) {
-    return db.select().from(scanHistory).where(eq(scanHistory.userId, userId)).orderBy(desc(scanHistory.scannedAt));
+    return db
+      .select({
+        id: scanHistory.id,
+        userId: scanHistory.userId,
+        imageUrl: scanHistory.imageUrl,
+        isSimulated: scanHistory.isSimulated,
+        detectedDish: scanHistory.detectedDish,
+        ingredients: scanHistory.ingredients,
+        riskLevel: scanHistory.riskLevel,
+        detectedAllergens: scanHistory.detectedAllergens,
+        hiddenRisks: scanHistory.hiddenRisks,
+        recommendation: scanHistory.recommendation,
+        culturalContext: scanHistory.culturalContext,
+        scannedAt: scanHistory.scannedAt,
+      })
+      .from(scanHistory)
+      .where(eq(scanHistory.userId, userId))
+      .orderBy(desc(scanHistory.scannedAt));
   }
 
   async getScanHistoryItem(userId: string, scanId: number) {
     const [scan] = await db
-      .select()
+      .select({
+        id: scanHistory.id,
+        userId: scanHistory.userId,
+        imageUrl: scanHistory.imageUrl,
+        isSimulated: scanHistory.isSimulated,
+        detectedDish: scanHistory.detectedDish,
+        ingredients: scanHistory.ingredients,
+        riskLevel: scanHistory.riskLevel,
+        detectedAllergens: scanHistory.detectedAllergens,
+        hiddenRisks: scanHistory.hiddenRisks,
+        recommendation: scanHistory.recommendation,
+        culturalContext: scanHistory.culturalContext,
+        scannedAt: scanHistory.scannedAt,
+      })
       .from(scanHistory)
       .where(and(eq(scanHistory.userId, userId), eq(scanHistory.id, scanId)));
     return scan;
+  }
+
+  async getScanImage(userId: string, scanId: number) {
+    const [image] = await db
+      .select({
+        imageUrl: scanHistory.imageUrl,
+        imageData: scanHistory.imageData,
+      })
+      .from(scanHistory)
+      .where(and(eq(scanHistory.userId, userId), eq(scanHistory.id, scanId)));
+    return image;
   }
 
   async createScanHistory(scan: InsertScanHistory) {

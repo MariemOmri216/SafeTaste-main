@@ -154,13 +154,13 @@ export function ScanPage() {
         <div className="flex flex-col justify-center py-0 lg:py-2">
           <div className="mb-3 inline-flex w-fit items-center gap-2 rounded-full border border-primary/10 bg-secondary px-3 py-1.5 text-xs font-semibold text-primary">
             <ShieldCheck className="h-4 w-4" />
-            PERSONALIZED FOOD SAFETY
+            DEMONSTRATION FOOD SCANNER
           </div>
           <h1 className="max-w-xl text-3xl font-semibold leading-tight sm:text-5xl">
             Eat with a little more confidence.
           </h1>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground sm:mt-4 sm:text-lg">
-            Take a closer look at your meal. SafeTaste checks visible ingredients against your food profile and highlights possible concerns.
+            Upload a meal photo to preview a simulated sample analysis against your saved food profile. The image is not recognized.
           </p>
           <div className="mt-6 hidden flex-wrap items-center gap-3 lg:flex">
             <Button onClick={() => cameraInputRef.current?.click()} className="h-11 rounded-xl px-5">
@@ -206,11 +206,11 @@ export function ScanPage() {
       <section id="food-scan" className="scroll-mt-24 space-y-4">
         <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
           <div>
-            <p className="text-sm font-semibold text-primary">YOUR NEXT MEAL</p>
+            <p className="text-sm font-semibold text-primary">SIMULATED DEMONSTRATION</p>
             <h2 className="mt-1 text-2xl font-semibold sm:text-3xl">Start a food scan</h2>
           </div>
           <p className="hidden max-w-md text-sm leading-relaxed text-muted-foreground sm:block">
-            Use a clear photo of the dish. Image-based ingredient checks can miss hidden ingredients and cross-contact.
+            Upload a photo to select a predefined sample result. No image recognition or real food-safety assessment is performed.
           </p>
         </div>
 
@@ -289,8 +289,8 @@ export function ScanPage() {
                       <span className="absolute inset-0 animate-ping rounded-full border border-primary/30" />
                       <Sparkles className="h-6 w-6 animate-pulse" />
                     </div>
-                    <h3 className="font-display text-xl font-semibold">Taking a closer look</h3>
-                    <p className="mt-2 text-sm text-muted-foreground">Comparing visible ingredients with your profile…</p>
+                    <h3 className="font-display text-xl font-semibold">Preparing a sample result</h3>
+                    <p className="mt-2 text-sm text-muted-foreground">Comparing sample ingredients with your profile…</p>
                     <div className="mt-5 h-1.5 w-44 overflow-hidden rounded-full bg-secondary">
                       <div className="h-full w-1/2 animate-pulse rounded-full bg-primary" />
                     </div>
@@ -299,9 +299,9 @@ export function ScanPage() {
               </div>
               <div className="flex flex-col justify-center p-5 sm:p-7">
                 <p className="text-xs font-semibold uppercase tracking-[0.15em] text-primary">Photo preview</p>
-                <h3 className="mt-2 text-xl font-semibold">Ready when you are</h3>
+                <h3 className="mt-2 text-xl font-semibold">Ready for a sample result</h3>
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                  Check that the dish is clear and well lit. You can replace it before starting the analysis.
+                  The uploaded photo is not analyzed. A predefined demonstration sample will be compared with your saved allergies.
                 </p>
                 <div className="mt-6 flex flex-col gap-2 sm:flex-row lg:flex-col xl:flex-row">
                   <Button
@@ -311,7 +311,7 @@ export function ScanPage() {
                   >
                     {analyzeMutation.isPending
                       ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Analyzing…</>
-                      : <><Sparkles className="mr-2 h-4 w-4" />Analyze this meal</>}
+                      : <><Sparkles className="mr-2 h-4 w-4" />Show sample analysis</>}
                   </Button>
                   <Button
                     variant="outline"
@@ -332,7 +332,7 @@ export function ScanPage() {
                   <p role="alert" className="mt-4 rounded-lg border border-danger/20 bg-danger/5 px-3 py-2 text-sm text-danger">
                     {analyzeMutation.error.message}
                     {/[.!?]$/.test(analyzeMutation.error.message) ? " " : ". "}
-                    Please try again. If the issue continues, check that the AI service is configured.
+                    Please try again.
                   </p>
                 )}
                 {!imageBase64 && !fileError && (
@@ -362,7 +362,7 @@ export function ScanPage() {
                 <StatusIcon className="h-6 w-6" />
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em]">Personalized AI assessment</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.14em]">DEMONSTRATION / SIMULATED RESULT</p>
                 <h2 className="mt-1 text-2xl font-semibold">{result.riskLevel}</h2>
                 <p className="mt-2 text-sm leading-relaxed">{result.recommendation}</p>
               </div>
@@ -382,7 +382,7 @@ export function ScanPage() {
 
                 <div className="space-y-5">
                   <div>
-                    <h4 className="mb-2 text-sm font-semibold">Ingredients identified from the image</h4>
+                    <h4 className="mb-2 text-sm font-semibold">Predefined sample ingredients · not image detection</h4>
                     {result.ingredients.length > 0 ? (
                       <div className="flex flex-wrap gap-2">
                         {result.ingredients.map((ingredient) => (
@@ -461,7 +461,7 @@ export function ScanPage() {
 
             <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-xs leading-relaxed text-muted-foreground">
-                Image analysis can miss hidden ingredients, preparation details, and cross-contact. Confirm ingredients with the person who prepared the meal, especially for serious allergies. This result is not a guarantee of safety.
+                This is sample data for demonstration only. The uploaded image was not recognized and this simulated result cannot assess a real meal or guarantee safety. Confirm ingredients and cross-contact with the food provider.
               </p>
               <Button
                 onClick={handleGenerateRecipes}
@@ -471,7 +471,7 @@ export function ScanPage() {
               >
                 {generateRecipesMutation.isPending
                   ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Creating ideas…</>
-                  : <><ChefHat className="mr-2 h-4 w-4" />Create recipe ideas<ArrowRight className="ml-2 h-4 w-4" /></>}
+                  : <><ChefHat className="mr-2 h-4 w-4" />Create & save sample recipes<ArrowRight className="ml-2 h-4 w-4" /></>}
               </Button>
             </div>
             {generateRecipesMutation.isError && (
