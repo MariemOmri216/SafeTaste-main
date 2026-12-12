@@ -10,17 +10,14 @@ export class MissingAIConfigurationError extends Error {
 let client: OpenAI | undefined;
 
 export function getOpenAIClient(): OpenAI {
-  const apiKey =
-    process.env.OPENAI_API_KEY ?? process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
+  const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
     throw new MissingAIConfigurationError();
   }
 
   client ??= new OpenAI({
     apiKey,
-    baseURL:
-      process.env.OPENAI_BASE_URL ??
-      process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+    baseURL: process.env.OPENAI_BASE_URL || undefined,
   });
   return client;
 }

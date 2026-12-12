@@ -1,6 +1,15 @@
 node_modules
 dist
 .local-db
+.env
+.env.*
+!.env.example
+.secrets/
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
 .DS_Store
 server/public
 vite.config.ts.*

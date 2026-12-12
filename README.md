@@ -39,8 +39,8 @@ user's saved profile.
 | Client state and routing | TanStack React Query, Wouter |
 | Server | Node.js, Express, TypeScript |
 | Database access | Drizzle ORM, PostgreSQL |
-| Local development database | PGlite |
-| Authentication | Local email/password accounts in development; Replit OIDC in production |
+| Local development database | PGlite (PostgreSQL-compatible) |
+| Authentication | Local email/password accounts in development; existing Replit OIDC integration in production |
 | AI integration | OpenAI-compatible API |
 
 ## Project structure
@@ -68,6 +68,12 @@ cd SafeTaste-main
 npm install
 ```
 
+Copy `.env.example` to `.env` and set `OPENAI_API_KEY` to enable AI-powered
+features. The development stack uses a local PGlite database by default; it
+does not require a separate PostgreSQL server. The `DATABASE_URL` in `.env`
+is used by database tooling and production, not by the PGlite development
+launcher.
+
 Start the full local development stack:
 
 ```powershell
@@ -87,22 +93,11 @@ the former development user.
 
 ## AI configuration
 
-The application can start without AI credentials, but AI-powered scanning and
-recipe generation (as well as the other AI integrations) require an
-OpenAI-compatible API key. Set the key in the same PowerShell window before
-starting the server:
-
-```powershell
-$env:OPENAI_API_KEY = "your-api-key"
-# Optional: set this when using a compatible provider other than OpenAI.
-$env:OPENAI_BASE_URL = "https://your-provider.example/v1"
-npm run dev
-```
-
-The server also recognizes `AI_INTEGRATIONS_OPENAI_API_KEY` and
-`AI_INTEGRATIONS_OPENAI_BASE_URL`. If the key is not configured, AI endpoints
-return a configuration error rather than simulated results. Never commit API
-keys or other credentials.
+The application can start without AI credentials, but AI-powered features
+require `OPENAI_API_KEY`. Set it in `.env`; `OPENAI_BASE_URL` is optional and
+only needed for an OpenAI-compatible provider other than OpenAI. If the key is
+not configured, AI endpoints return a configuration error rather than
+simulated results. Never commit API keys or other credentials.
 
 ## Local data and photos
 
@@ -127,6 +122,9 @@ npm start         # Start the production build
 npm run db:push   # Apply the Drizzle schema to DATABASE_URL
 ```
 
-For production, configure `DATABASE_URL`, `SESSION_SECRET`, and `REPL_ID` (and
-any deployment-specific OIDC settings) before running the production build and
-server. Production authentication continues to use Replit OIDC.
+For production, configure `DATABASE_URL`, `SESSION_SECRET`, and the variables
+for the existing Replit OIDC integration (`REPL_ID` and, if needed,
+`ISSUER_URL`) before starting the server. Authentication has not yet been
+migrated, so production authentication still depends on Replit OIDC; replace
+that integration in the separately scoped authentication task before
+deploying with a different identity provider.
