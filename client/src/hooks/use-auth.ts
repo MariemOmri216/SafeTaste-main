@@ -9,10 +9,10 @@ type Credentials = {
 
 type RegistrationDetails = Credentials & {
   firstName: string;
-  lastName?: string;
+  lastName: string;
 };
 
-async function submitLocalAuth(path: string, method: "login" | "register", body: Credentials | RegistrationDetails) {
+async function submitAuth(path: string, method: "login" | "register", body: Credentials | RegistrationDetails) {
   const response = await fetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -53,7 +53,13 @@ async function fetchUser(): Promise<User | null> {
 }
 
 async function logout(): Promise<void> {
-  window.location.href = "/api/logout";
+  const response = await fetch(api.auth.logout.path, {
+    method: "POST",
+    credentials: "include",
+  });
+  if (!response.ok) {
+    throw new Error("Unable to sign out. Please try again.");
+  }
 }
 
 export function useAuth() {
@@ -67,7 +73,9 @@ export function useAuth() {
 
   const logoutMutation = useMutation({
     mutationFn: logout,
+    onMutate: () => queryClient.cancelQueries(),
     onSuccess: () => {
+      queryClient.removeQueries();
       queryClient.setQueryData(["/api/auth/user"], null);
     },
   });
@@ -81,22 +89,23 @@ export function useAuth() {
   };
 }
 
-export function useLocalAuth() {
+export function useAuthActions() {
   const queryClient = useQueryClient();
-  const onSuccess = (user: User) => {
+  const onSuccess = async (user: User) => {
+    await queryClient.cancelQueries();
     queryClient.removeQueries();
     queryClient.setQueryData(["/api/auth/user"], user);
   };
 
   const login = useMutation({
     mutationFn: (credentials: Credentials) =>
-      submitLocalAuth(api.auth.login.path, "login", credentials),
+      submitAuth(api.auth.login.path, "login", credentials),
     onSuccess,
   });
 
   const register = useMutation({
     mutationFn: (details: RegistrationDetails) =>
-      submitLocalAuth(api.auth.register.path, "register", details),
+      submitAuth(api.auth.register.path, "register", details),
     onSuccess,
   });
 

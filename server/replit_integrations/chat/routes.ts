@@ -1,12 +1,15 @@
 import type { Express, Request, Response } from "express";
 import { chatStorage } from "./storage";
 import { getAIConfigurationError, getOpenAIClient } from "../../ai";
+import { isAuthenticated } from "../../auth";
 
 export function registerChatRoutes(app: Express): void {
+  app.use("/api/conversations", isAuthenticated);
+
   // Get all conversations
   app.get("/api/conversations", async (req: Request, res: Response) => {
     try {
-      const conversations = await chatStorage.getAllConversations();
+      const conversations = await chatStorage.getAllConversations(req.session.userId!);
       res.json(conversations);
     } catch (error) {
       console.error("Error fetching conversations:", error);
@@ -18,11 +21,11 @@ export function registerChatRoutes(app: Express): void {
   app.get("/api/conversations/:id", async (req: Request, res: Response) => {
     try {
       const id = parseInt(String(req.params.id), 10);
-      const conversation = await chatStorage.getConversation(id);
+      const conversation = await chatStorage.getConversation(id, req.session.userId!);
       if (!conversation) {
         return res.status(404).json({ error: "Conversation not found" });
       }
-      const messages = await chatStorage.getMessagesByConversation(id);
+      const messages = await chatStorage.getMessagesByConversation(id, req.session.userId!);
       res.json({ ...conversation, messages });
     } catch (error) {
       console.error("Error fetching conversation:", error);
@@ -34,7 +37,10 @@ export function registerChatRoutes(app: Express): void {
   app.post("/api/conversations", async (req: Request, res: Response) => {
     try {
       const { title } = req.body;
-      const conversation = await chatStorage.createConversation(title || "New Chat");
+      const conversation = await chatStorage.createConversation(
+        title || "New Chat",
+        req.session.userId!,
+      );
       res.status(201).json(conversation);
     } catch (error) {
       console.error("Error creating conversation:", error);
@@ -46,7 +52,10 @@ export function registerChatRoutes(app: Express): void {
   app.delete("/api/conversations/:id", async (req: Request, res: Response) => {
     try {
       const id = parseInt(String(req.params.id), 10);
-      await chatStorage.deleteConversation(id);
+      const deleted = await chatStorage.deleteConversation(id, req.session.userId!);
+      if (!deleted) {
+        return res.status(404).json({ error: "Conversation not found" });
+      }
       res.status(204).send();
     } catch (error) {
       console.error("Error deleting conversation:", error);
@@ -61,10 +70,21 @@ export function registerChatRoutes(app: Express): void {
       const { content } = req.body;
 
       // Save user message
-      await chatStorage.createMessage(conversationId, "user", content);
+      const userMessage = await chatStorage.createMessage(
+        conversationId,
+        req.session.userId!,
+        "user",
+        content,
+      );
+      if (!userMessage) {
+        return res.status(404).json({ error: "Conversation not found" });
+      }
 
       // Get conversation history for context
-      const messages = await chatStorage.getMessagesByConversation(conversationId);
+      const messages = await chatStorage.getMessagesByConversation(
+        conversationId,
+        req.session.userId!,
+      );
       const chatMessages = messages.map((m) => ({
         role: m.role as "user" | "assistant",
         content: m.content,
@@ -94,7 +114,12 @@ export function registerChatRoutes(app: Express): void {
       }
 
       // Save assistant message
-      await chatStorage.createMessage(conversationId, "assistant", fullResponse);
+      await chatStorage.createMessage(
+        conversationId,
+        req.session.userId!,
+        "assistant",
+        fullResponse,
+      );
 
       res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
       res.end();

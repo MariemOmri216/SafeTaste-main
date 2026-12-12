@@ -40,7 +40,7 @@ user's saved profile.
 | Server | Node.js, Express, TypeScript |
 | Database access | Drizzle ORM, PostgreSQL |
 | Local development database | PGlite (PostgreSQL-compatible) |
-| Authentication | Local email/password accounts in development; existing Replit OIDC integration in production |
+| Authentication | Email/password, bcryptjs, express-session, PostgreSQL session storage |
 | AI integration | OpenAI-compatible API |
 
 ## Project structure
@@ -85,11 +85,18 @@ starts a persistent PGlite database in `.local-db`, applies the Drizzle schema,
 and runs the client and API together. No separate PostgreSQL server or Replit
 account is needed for local development.
 
-Create a local account at `/register`, then sign in at `/login`. Local accounts
-use email and password; passwords are stored as scrypt hashes. Each account has
-its own profile, scan history, and recipes. New passwords must contain at least
-12 characters. The first local account keeps any existing data associated with
-the former development user.
+Create an account at `/register`, then sign in at `/login`. Passwords are
+hashed with bcryptjs. New passwords must contain at least 12 characters and
+fit bcrypt's 72-byte input limit. Existing local scrypt password hashes are
+upgraded to bcrypt after a successful login. Profiles, scans, recipes, and
+conversations are scoped to their owning account.
+
+The authentication API provides `POST /api/auth/register`,
+`POST /api/auth/login`, `POST /api/auth/logout`, and `GET /api/auth/user`.
+Registration and login create PostgreSQL-backed server sessions; private
+endpoints require the session cookie. Existing Replit-only accounts without a
+password credential need a verified account migration before they can use
+email/password sign-in.
 
 ## AI configuration
 
@@ -120,11 +127,18 @@ npm run check     # Run the TypeScript check
 npm run build     # Build the production client and server
 npm start         # Start the production build
 npm run db:push   # Apply the Drizzle schema to DATABASE_URL
+npm run test:auth # Test registration, login, logout, and authorization
 ```
 
-For production, configure `DATABASE_URL`, `SESSION_SECRET`, and the variables
-for the existing Replit OIDC integration (`REPL_ID` and, if needed,
-`ISSUER_URL`) before starting the server. Authentication has not yet been
-migrated, so production authentication still depends on Replit OIDC; replace
-that integration in the separately scoped authentication task before
-deploying with a different identity provider.
+Before deploying an existing database, back it up and apply the updated Drizzle
+schema with `npm run db:push` while `DATABASE_URL` points to that database.
+This adds case-insensitive email uniqueness, user ownership constraints for
+profiles/scans/recipes, and an owner column for conversations. Existing
+conversations without an owner remain inaccessible until explicitly assigned.
+Resolve any pre-existing orphaned user records or duplicate emails that differ
+only by letter case before applying the schema.
+
+Production requires `DATABASE_URL` and a random `SESSION_SECRET` of at least
+32 characters. Sessions are stored in PostgreSQL; cookies are HTTP-only,
+SameSite=Lax, and Secure in production. Set `OPENAI_API_KEY` to enable AI
+features.

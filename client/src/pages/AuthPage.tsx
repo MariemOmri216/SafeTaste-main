@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { Link, Redirect, useLocation } from "wouter";
 import { ArrowLeft, Leaf, Loader2, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useAuth, useLocalAuth } from "@/hooks/use-auth";
+import { useAuth, useAuthActions } from "@/hooks/use-auth";
 
 type AuthPageProps = {
   mode: "login" | "register";
@@ -10,7 +10,7 @@ type AuthPageProps = {
 
 export function AuthPage({ mode }: AuthPageProps) {
   const { user, isLoading } = useAuth();
-  const { login, register } = useLocalAuth();
+  const { login, register } = useAuthActions();
   const [, setLocation] = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -19,20 +19,6 @@ export function AuthPage({ mode }: AuthPageProps) {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [formError, setFormError] = useState("");
   const activeMutation = mode === "login" ? login : register;
-
-  useEffect(() => {
-    if (!import.meta.env.DEV) {
-      window.location.replace("/api/login");
-    }
-  }, []);
-
-  if (!import.meta.env.DEV) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-background px-5 text-center">
-        <p className="text-sm text-muted-foreground">Redirecting to sign in…</p>
-      </main>
-    );
-  }
 
   if (isLoading) {
     return (
@@ -83,7 +69,7 @@ export function AuthPage({ mode }: AuthPageProps) {
             <ShieldCheck className="h-6 w-6" />
           </div>
           <p className="mt-6 text-xs font-semibold uppercase tracking-[0.16em] text-primary">
-            Local account
+            SafeTaste account
           </p>
           <h1 className="mt-2 text-3xl font-semibold">
             {mode === "login" ? "Welcome back" : "Create your account"}
@@ -91,7 +77,7 @@ export function AuthPage({ mode }: AuthPageProps) {
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
             {mode === "login"
               ? "Sign in to see your private food profile and scan history."
-              : "Your profile, scan history, and recipe ideas stay separate from other local accounts."}
+              : "Your profile, scan history, and recipe ideas stay separate from other accounts."}
           </p>
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
@@ -109,9 +95,10 @@ export function AuthPage({ mode }: AuthPageProps) {
                   />
                 </label>
                 <label className="space-y-1.5 text-sm font-medium">
-                  Last name <span className="font-normal text-muted-foreground">(optional)</span>
+                  Last name
                   <input
                     autoComplete="family-name"
+                    required
                     maxLength={60}
                     value={lastName}
                     onChange={(event) => setLastName(event.target.value)}
@@ -147,7 +134,7 @@ export function AuthPage({ mode }: AuthPageProps) {
                 className="h-11 w-full rounded-lg border border-input bg-background px-3 text-foreground outline-none transition focus-visible:ring-2 focus-visible:ring-ring"
               />
               {mode === "register" && (
-                <span className="block text-xs font-normal text-muted-foreground">Use at least 12 characters.</span>
+                <span className="block text-xs font-normal text-muted-foreground">Use 12 or more characters, up to 72 UTF-8 bytes.</span>
               )}
             </label>
 
@@ -191,7 +178,7 @@ export function AuthPage({ mode }: AuthPageProps) {
         </section>
         <p className="mt-5 flex items-center justify-center gap-2 text-center text-xs text-muted-foreground">
           <Leaf className="h-3.5 w-3.5 text-primary" />
-          Local development accounts use a separate email and password.
+          Your food profile and history are private to your account.
         </p>
       </div>
     </main>

@@ -7,8 +7,8 @@ import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
 import { getAIConfigurationError, getOpenAIClient } from "./ai";
-import { isAuthenticated } from "./replit_integrations/auth/replitAuth";
-import { registerAuthRoutes } from "./replit_integrations/auth/routes";
+import { isAuthenticated } from "./auth";
+import { registerAuthRoutes } from "./auth-routes";
 import { registerChatRoutes } from "./replit_integrations/chat/routes";
 import { registerImageRoutes } from "./replit_integrations/image/routes";
 import { registerAudioRoutes } from "./replit_integrations/audio/routes";
@@ -50,7 +50,7 @@ export async function registerRoutes(
   registerAudioRoutes(app);
 
   app.get(api.profile.get.path, isAuthenticated, async (req: any, res) => {
-    const userId = req.user.claims.sub;
+    const userId = req.session.userId!;
     const profile = await storage.getProfile(userId);
     if (!profile) {
       return res.status(404).json({ message: "Profile not found" });
@@ -59,7 +59,7 @@ export async function registerRoutes(
   });
 
   app.post(api.profile.update.path, isAuthenticated, async (req: any, res) => {
-    const userId = req.user.claims.sub;
+    const userId = req.session.userId!;
     try {
       const input = api.profile.update.input.parse(req.body);
       const profile = await storage.upsertProfile(userId, input);
@@ -76,7 +76,7 @@ export async function registerRoutes(
   });
 
   app.post(api.scan.analyze.path, isAuthenticated, async (req: any, res) => {
-    const userId = req.user.claims.sub;
+    const userId = req.session.userId!;
     const parsedInput = api.scan.analyze.input.safeParse(req.body);
     if (!parsedInput.success) {
       return res.status(400).json({ message: parsedInput.error.issues[0]?.message ?? "Invalid image data." });
@@ -157,7 +157,7 @@ export async function registerRoutes(
   });
 
   app.get(api.scan.history.path, isAuthenticated, async (req: any, res) => {
-    const userId = req.user.claims.sub;
+    const userId = req.session.userId!;
     const history = await storage.getScanHistory(userId);
     res.json(history);
   });
@@ -168,7 +168,7 @@ export async function registerRoutes(
       return res.status(400).json({ message: "Invalid scan ID." });
     }
 
-    const scan = await storage.getScanHistoryItem(req.user.claims.sub, scanId);
+    const scan = await storage.getScanHistoryItem(req.session.userId!, scanId);
     if (!scan || !/^[0-9a-f-]{36}\.(jpg|png|webp)$/i.test(scan.imageUrl)) {
       return res.status(404).json({ message: "Scan photo not found." });
     }
@@ -194,13 +194,13 @@ export async function registerRoutes(
   });
 
   app.get(api.recipes.list.path, isAuthenticated, async (req: any, res) => {
-    const userId = req.user.claims.sub;
+    const userId = req.session.userId!;
     const recipes = await storage.getRecipes(userId);
     res.json(recipes);
   });
 
   app.post(api.recipes.generate.path, isAuthenticated, async (req: any, res) => {
-    const userId = req.user.claims.sub;
+    const userId = req.session.userId!;
     try {
       const input = api.recipes.generate.input.parse(req.body);
       const profile = await storage.getProfile(userId);

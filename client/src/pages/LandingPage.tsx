@@ -8,10 +8,10 @@ const HERO_IMAGE =
 
 export function LandingPage() {
   const signIn = () => {
-    window.location.href = import.meta.env.DEV ? "/login" : "/api/login";
+    window.location.href = "/login";
   };
   const getStarted = () => {
-    window.location.href = import.meta.env.DEV ? "/register" : "/api/login";
+    window.location.href = "/register";
   };
 
   return (
@@ -24,11 +24,9 @@ export function LandingPage() {
           <span className="font-display text-xl font-semibold">SafeTaste</span>
         </a>
         <div className="flex items-center gap-2">
-          {import.meta.env.DEV && (
-            <Button onClick={getStarted} variant="outline" className="rounded-xl bg-card px-4">
-              Create account
-            </Button>
-          )}
+          <Button onClick={getStarted} variant="outline" className="rounded-xl bg-card px-4">
+            Create account
+          </Button>
           <Button onClick={signIn} variant="outline" className="rounded-xl bg-card px-5">
             Sign in
           </Button>

@@ -2,15 +2,18 @@ import express, { type Express, type Request, type Response } from "express";
 import { chatStorage } from "../chat/storage";
 import { getAIConfigurationError, getOpenAIClient } from "../../ai";
 import { speechToText, ensureCompatibleFormat } from "./client";
+import { isAuthenticated } from "../../auth";
 
 // Body parser with 50MB limit for audio payloads
 const audioBodyParser = express.json({ limit: "50mb" });
 
 export function registerAudioRoutes(app: Express): void {
+  app.use("/api/conversations", isAuthenticated);
+
   // Get all conversations
   app.get("/api/conversations", async (req: Request, res: Response) => {
     try {
-      const conversations = await chatStorage.getAllConversations();
+      const conversations = await chatStorage.getAllConversations(req.session.userId!);
       res.json(conversations);
     } catch (error) {
       console.error("Error fetching conversations:", error);
@@ -22,11 +25,11 @@ export function registerAudioRoutes(app: Express): void {
   app.get("/api/conversations/:id", async (req: Request, res: Response) => {
     try {
       const id = parseInt(String(req.params.id), 10);
-      const conversation = await chatStorage.getConversation(id);
+      const conversation = await chatStorage.getConversation(id, req.session.userId!);
       if (!conversation) {
         return res.status(404).json({ error: "Conversation not found" });
       }
-      const messages = await chatStorage.getMessagesByConversation(id);
+      const messages = await chatStorage.getMessagesByConversation(id, req.session.userId!);
       res.json({ ...conversation, messages });
     } catch (error) {
       console.error("Error fetching conversation:", error);
@@ -38,7 +41,10 @@ export function registerAudioRoutes(app: Express): void {
   app.post("/api/conversations", async (req: Request, res: Response) => {
     try {
       const { title } = req.body;
-      const conversation = await chatStorage.createConversation(title || "New Chat");
+      const conversation = await chatStorage.createConversation(
+        title || "New Chat",
+        req.session.userId!,
+      );
       res.status(201).json(conversation);
     } catch (error) {
       console.error("Error creating conversation:", error);
@@ -50,7 +56,10 @@ export function registerAudioRoutes(app: Express): void {
   app.delete("/api/conversations/:id", async (req: Request, res: Response) => {
     try {
       const id = parseInt(String(req.params.id), 10);
-      await chatStorage.deleteConversation(id);
+      const deleted = await chatStorage.deleteConversation(id, req.session.userId!);
+      if (!deleted) {
+        return res.status(404).json({ error: "Conversation not found" });
+      }
       res.status(204).send();
     } catch (error) {
       console.error("Error deleting conversation:", error);
@@ -78,10 +87,21 @@ export function registerAudioRoutes(app: Express): void {
       const userTranscript = await speechToText(audioBuffer, inputFormat);
 
       // 3. Save user message
-      await chatStorage.createMessage(conversationId, "user", userTranscript);
+      const userMessage = await chatStorage.createMessage(
+        conversationId,
+        req.session.userId!,
+        "user",
+        userTranscript,
+      );
+      if (!userMessage) {
+        return res.status(404).json({ error: "Conversation not found" });
+      }
 
       // 4. Get conversation history
-      const existingMessages = await chatStorage.getMessagesByConversation(conversationId);
+      const existingMessages = await chatStorage.getMessagesByConversation(
+        conversationId,
+        req.session.userId!,
+      );
       const chatHistory = existingMessages.map((m) => ({
         role: m.role as "user" | "assistant",
         content: m.content,
@@ -120,7 +140,12 @@ export function registerAudioRoutes(app: Express): void {
       }
 
       // 7. Save assistant message
-      await chatStorage.createMessage(conversationId, "assistant", assistantTranscript);
+      await chatStorage.createMessage(
+        conversationId,
+        req.session.userId!,
+        "assistant",
+        assistantTranscript,
+      );
 
       res.write(`data: ${JSON.stringify({ type: "done", transcript: assistantTranscript })}\n\n`);
       res.end();
