@@ -35,12 +35,13 @@ export function TagInput({ placeholder = "Add tag...", tags, setTags, className 
     <div className={`flex flex-col gap-2 ${className}`}>
       <div className="flex flex-wrap gap-2 mb-1">
         {tags.map((tag, index) => (
-          <Badge key={index} variant="secondary" className="px-3 py-1 text-sm rounded-full flex items-center gap-1 group transition-all hover:bg-destructive/10 hover:text-destructive">
+          <Badge key={`${tag}-${index}`} variant="secondary" className="flex items-center gap-1 rounded-full border border-primary/10 px-3 py-1 text-sm transition-all hover:bg-destructive/10 hover:text-destructive">
             {tag}
             <button
               type="button"
+              aria-label={`Remove ${tag}`}
               onClick={() => removeTag(index)}
-              className="focus:outline-none opacity-50 group-hover:opacity-100"
+              className="rounded-full p-0.5 opacity-60 transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <X className="w-3 h-3" />
             </button>
@@ -49,6 +50,7 @@ export function TagInput({ placeholder = "Add tag...", tags, setTags, className 
       </div>
       <Input
         type="text"
+        aria-label={placeholder}
         value={inputValue}
         onChange={(e) => setInputValue(e.target.value)}
         onKeyDown={handleKeyDown}

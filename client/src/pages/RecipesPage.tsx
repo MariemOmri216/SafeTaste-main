@@ -1,10 +1,11 @@
-import React from "react";
+import React, { useMemo, useState } from "react";
 import { Link } from "wouter";
+import { AnimatePresence, motion } from "framer-motion";
 import { useRecipes } from "@/hooks/use-recipes";
 import { useProfile } from "@/hooks/use-profile";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Clock3, Info, Leaf, ChefHat, AlertCircle, Loader2, ArrowRight } from "lucide-react";
+import { Clock3, Info, Leaf, ChefHat, AlertCircle, Loader2, ArrowRight, Search, SlidersHorizontal, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { IngredientDiagram } from "@/components/food/IngredientDiagram";
 import { RecipePhoto } from "@/components/food/RecipePhoto";
@@ -16,6 +17,19 @@ const INGREDIENTS_IMAGE =
 export function RecipesPage() {
   const { data: recipes, isLoading, isError } = useRecipes();
   const { data: profile, isError: isProfileError } = useProfile();
+  const [search, setSearch] = useState("");
+  const [activeFilter, setActiveFilter] = useState<"all" | "quick" | "plant">("all");
+  const filteredRecipes = useMemo(() => {
+    const searchTerm = search.trim().toLowerCase();
+    return (recipes ?? []).filter((recipe) => {
+      const searchableText = `${recipe.name} ${recipe.ingredients.join(" ")} ${recipe.instructions}`.toLowerCase();
+      const matchesSearch = !searchTerm || searchableText.includes(searchTerm);
+      const matchesFilter = activeFilter === "all"
+        || (activeFilter === "quick" && Number.parseInt(recipe.prepTime ?? "", 10) <= 20)
+        || (activeFilter === "plant" && !/\b(chicken|beef|pork|turkey|fish|salmon|shrimp|meat)\b/i.test(recipe.ingredients.join(" ")));
+      return matchesSearch && matchesFilter;
+    });
+  }, [recipes, search, activeFilter]);
   const profileDetails = [
     ...(profile?.allergies ?? []).map((item) => ({ label: item, type: "Allergy" })),
     ...(profile?.dietaryRestrictions ?? []).map((item) => ({ label: item, type: "Preference" })),
@@ -30,28 +44,36 @@ export function RecipesPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 pb-12">
-      <section className="relative min-h-64 overflow-hidden rounded-2xl bg-secondary sm:min-h-72">
+    <div className="mx-auto max-w-6xl space-y-7 pb-10">
+      <motion.section
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="relative min-h-[330px] overflow-hidden rounded-[2rem] bg-secondary shadow-[0_26px_75px_-42px_rgba(16,54,38,0.42)] sm:min-h-[380px]"
+      >
         <img
           src={INGREDIENTS_IMAGE}
           alt="Fresh produce ready to inspire a meal"
-          className="absolute inset-0 h-full w-full object-cover"
+          className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
           loading="lazy"
           onError={(event) => {
             event.currentTarget.style.display = "none";
           }}
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/35 to-transparent" />
-        <div className="relative flex min-h-64 max-w-xl flex-col justify-end p-6 text-white sm:min-h-72 sm:p-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/75">GOOD FOOD, LESS WASTE</p>
-          <h1 className="mt-2 text-3xl font-semibold sm:text-4xl">Ideas for what’s already in your kitchen.</h1>
-          <p className="mt-3 max-w-lg text-sm leading-relaxed text-white/85">
+        <div className="absolute inset-0 bg-gradient-to-r from-[#103D30]/85 via-[#103D30]/55 to-transparent" />
+        <div className="relative flex min-h-[330px] max-w-2xl flex-col justify-end p-6 text-white sm:min-h-[380px] sm:p-10">
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#DCEBDD]">A little inspiration, close at hand</p>
+          <h1 className="mt-3 text-balance font-display text-4xl font-medium leading-[1.05] sm:text-5xl">Good things grow from what you have.</h1>
+          <p className="mt-4 max-w-lg text-sm leading-relaxed text-white/75 sm:text-base">
             Explore predefined recipe ideas filtered by your saved allergies and dietary preferences.
           </p>
+          <div className="mt-6 flex items-center gap-3 text-xs font-medium text-white/70">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/10 backdrop-blur"><ChefHat className="h-4 w-4 text-[#DCEBDD]" /></span>
+            <span><strong className="text-white">{recipes?.length ?? 0}</strong> saved recipe ideas · personal to you</span>
+          </div>
         </div>
-      </section>
+      </motion.section>
 
-      <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+      <section className="surface-card p-5 sm:p-6">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-primary">DEMONSTRATION RECIPES</p>
@@ -112,56 +134,123 @@ export function RecipesPage() {
         </div>
       ) : (
         <section>
-          <div className="mb-4">
-            <p className="text-sm font-semibold text-primary">SAVED SAMPLE IDEAS</p>
-            <h2 className="mt-1 text-2xl font-semibold">Your recipe ideas</h2>
+          <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div>
+              <p className="eyebrow">YOUR SAVED COLLECTION</p>
+              <h2 className="mt-1 text-2xl font-semibold sm:text-3xl">Recipe ideas</h2>
+            </div>
+            <div className="relative w-full sm:max-w-xs">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search recipes or ingredients"
+                aria-label="Search recipes or ingredients"
+                className="h-11 w-full rounded-full border border-[#A9CDB3]/35 bg-[#174C3C] pl-10 pr-10 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:border-[#65A982] focus:ring-4 focus:ring-primary/15"
+              />
+              {search && (
+                <button type="button" onClick={() => setSearch("")} aria-label="Clear recipe search" className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-secondary hover:text-foreground">
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
           </div>
-          <div className="grid gap-5 md:grid-cols-2">
-            {recipes.map((recipe) => (
-              <Card key={recipe.id} className="overflow-hidden rounded-2xl">
-                <RecipePhoto name={recipe.name} ingredients={recipe.ingredients} className="h-52" />
-                <div className="p-5 sm:p-6">
-                  <div className="mb-5 flex items-start justify-between gap-4">
-                    <h3 className="text-xl font-semibold leading-snug">{recipe.name}</h3>
-                    <div className="flex shrink-0 flex-col items-end gap-2">
-                      {recipe.prepTime && (
-                        <Badge variant="secondary" className="rounded-full bg-secondary">
-                          <Clock3 className="mr-1.5 h-3.5 w-3.5" />
-                          {recipe.prepTime}
-                        </Badge>
-                      )}
-                      {recipe.sustainabilityScore != null && (
-                        <Badge className="rounded-full bg-safe/10 text-safe hover:bg-safe/15">
-                          <Leaf className="mr-1.5 h-3.5 w-3.5" />
-                          {recipe.sustainabilityScore > 10
-                            ? `${recipe.sustainabilityScore}/100`
-                            : `${recipe.sustainabilityScore}/10`}
-                        </Badge>
-                      )}
-                    </div>
-                  </div>
-
-                  {recipe.carbonImpactSaved && (
-                    <div className="mb-5 flex items-start gap-2 rounded-xl border border-safe/15 bg-safe/5 p-3 text-sm text-safe">
-                      <Info className="mt-0.5 h-4 w-4 shrink-0" />
-                      <p><strong>Estimated impact:</strong> {recipe.carbonImpactSaved}</p>
-                    </div>
-                  )}
-
-                  <div className="mb-5">
-                    <IngredientDiagram title={recipe.name} ingredients={recipe.ingredients} />
-                  </div>
-
-                  <div className="border-t border-border pt-4">
-                    <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Method</h4>
-                    <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
-                      {recipe.instructions}
-                    </p>
-                  </div>
-                </div>
-              </Card>
+          <div className="mb-5 flex flex-wrap items-center gap-2">
+            <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><SlidersHorizontal className="h-3.5 w-3.5" />Filter</span>
+            {([
+              ["all", "All ideas"],
+              ["quick", "Ready in 20 min"],
+              ["plant", "Plant-forward"],
+            ] as const).map(([filter, label]) => (
+              <Button
+                key={filter}
+                type="button"
+                size="sm"
+                variant={activeFilter === filter ? "default" : "outline"}
+                aria-pressed={activeFilter === filter}
+                onClick={() => setActiveFilter(filter)}
+                className="h-9 rounded-full px-4"
+              >
+                {label}
+              </Button>
             ))}
+            <span className="ml-auto text-xs text-muted-foreground">{filteredRecipes.length} of {recipes.length}</span>
           </div>
+          <AnimatePresence mode="popLayout">
+            {filteredRecipes.length > 0 ? (
+              <motion.div layout className="grid gap-5 md:grid-cols-2">
+                {filteredRecipes.map((recipe, index) => (
+                  <motion.div
+                    key={recipe.id}
+                    layout
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.97 }}
+                    transition={{ duration: 0.24, delay: index * 0.04 }}
+                    whileHover={{ y: -4 }}
+                  >
+                    <Card className="h-full overflow-hidden rounded-[1.5rem]">
+                      <RecipePhoto name={recipe.name} ingredients={recipe.ingredients} className="group h-56" />
+                      <div className="p-5 sm:p-6">
+                        <div className="mb-5 flex items-start justify-between gap-4">
+                          <h3 className="text-xl font-semibold leading-snug">{recipe.name}</h3>
+                          <div className="flex shrink-0 flex-col items-end gap-2">
+                            {recipe.prepTime && (
+                              <Badge variant="secondary" className="rounded-full bg-secondary px-3 py-1">
+                                <Clock3 className="mr-1.5 h-3.5 w-3.5" />
+                                {recipe.prepTime}
+                              </Badge>
+                            )}
+                            {recipe.sustainabilityScore != null && (
+                              <Badge className="rounded-full bg-safe/10 text-safe hover:bg-safe/15">
+                                <Leaf className="mr-1.5 h-3.5 w-3.5" />
+                                {recipe.sustainabilityScore > 10
+                                  ? `${recipe.sustainabilityScore}/100`
+                                  : `${recipe.sustainabilityScore}/10`}
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
+
+                        {recipe.carbonImpactSaved && (
+                          <div className="mb-5 flex items-start gap-2 rounded-xl border border-safe/15 bg-safe/5 p-3 text-sm text-safe">
+                            <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                            <p><strong>Estimated impact:</strong> {recipe.carbonImpactSaved}</p>
+                          </div>
+                        )}
+
+                        <div className="mb-5">
+                          <IngredientDiagram title={recipe.name} ingredients={recipe.ingredients} />
+                        </div>
+
+                        <div className="border-t border-border/70 pt-4">
+                          <h4 className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Method</h4>
+                          <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
+                            {recipe.instructions}
+                          </p>
+                        </div>
+                      </div>
+                    </Card>
+                  </motion.div>
+                ))}
+              </motion.div>
+            ) : (
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                className="rounded-3xl border border-dashed border-border bg-[#174C3C]/55 px-5 py-12 text-center"
+              >
+                <ChefHat className="mx-auto h-8 w-8 text-primary/70" />
+                <h3 className="mt-4 text-lg font-semibold">No matches this time</h3>
+                <p className="mt-1 text-sm text-muted-foreground">Try another search or clear the filters.</p>
+                <Button variant="outline" className="mt-5 rounded-full" onClick={() => { setSearch(""); setActiveFilter("all"); }}>
+                  Clear filters
+                </Button>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </section>
       )}
 

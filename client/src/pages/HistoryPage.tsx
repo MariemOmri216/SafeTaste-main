@@ -1,5 +1,6 @@
-import React from "react";
+import React, { useMemo, useState } from "react";
 import { Link } from "wouter";
+import { AnimatePresence, motion } from "framer-motion";
 import { useScanHistory } from "@/hooks/use-scan";
 import { useProfile } from "@/hooks/use-profile";
 import { useRecipes } from "@/hooks/use-recipes";
@@ -8,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { IngredientDiagram } from "@/components/food/IngredientDiagram";
 import { RecipePhoto } from "@/components/food/RecipePhoto";
+import { AnimatedCounter } from "@/components/ui/animated-counter";
 import { SAMPLE_RECIPE_IDEAS } from "@/data/sample-recipes";
 import { getScanStatusLabel } from "@/lib/scan-status";
 import {
@@ -19,8 +21,12 @@ import {
   History,
   ImageOff,
   Loader2,
+  Search,
   ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
   UserRound,
+  X,
 } from "lucide-react";
 import { format } from "date-fns";
 
@@ -83,6 +89,19 @@ export function HistoryPage() {
   const { data: history, isLoading, isError } = useScanHistory();
   const { data: profile, isLoading: isProfileLoading, isError: isProfileError } = useProfile();
   const { data: recipes, isError: isRecipesError } = useRecipes();
+  const [search, setSearch] = useState("");
+  const [activeFilter, setActiveFilter] = useState<"all" | "matches" | "identified">("all");
+  const filteredHistory = useMemo(() => {
+    const searchTerm = search.trim().toLowerCase();
+    return (history ?? []).filter((scan) => {
+      const searchableText = `${scan.detectedDish ?? ""} ${scan.ingredients?.join(" ") ?? ""} ${scan.recommendation ?? ""}`.toLowerCase();
+      const matchesSearch = !searchTerm || searchableText.includes(searchTerm);
+      const matchesFilter = activeFilter === "all"
+        || (activeFilter === "matches" && (scan.riskLevel === "POTENTIAL_ALLERGEN_MATCH" || Boolean(scan.detectedAllergens?.length)))
+        || (activeFilter === "identified" && Boolean(scan.detectedDish));
+      return matchesSearch && matchesFilter;
+    });
+  }, [history, search, activeFilter]);
 
   if (isLoading) {
     return (
@@ -107,25 +126,47 @@ export function HistoryPage() {
     ...(profile?.dietaryRestrictions ?? []).map((item) => ({ label: item, kind: "Preference" })),
   ];
 
-  return (
-    <div className="mx-auto max-w-5xl space-y-8 pb-10">
-      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <p className="text-sm font-semibold text-primary">YOUR MEAL JOURNAL</p>
-          <h1 className="mt-1 text-3xl font-semibold">Scan history</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Your saved photos, food recognition results, and available ingredient estimates.
-          </p>
-        </div>
-        <Button asChild className="rounded-xl">
-          <Link href="/">
-            <ShieldCheck className="mr-2 h-4 w-4" />
-            Scan a meal
-          </Link>
-        </Button>
-      </header>
+  const flaggedCount = history.filter((scan) => scan.riskLevel === "POTENTIAL_ALLERGEN_MATCH" || Boolean(scan.detectedAllergens?.length)).length;
+  const identifiedCount = history.filter((scan) => Boolean(scan.detectedDish) && !scan.isSimulated).length;
 
-      <Card className="rounded-2xl p-5 sm:p-6">
+  return (
+    <div className="mx-auto max-w-6xl space-y-7 pb-10">
+      <motion.header
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#174C3C] to-[#103D30] px-6 py-7 text-white shadow-[0_24px_70px_-38px_rgba(0,0,0,0.5)] sm:px-9 sm:py-9"
+      >
+        <div aria-hidden="true" className="soft-grid pointer-events-none absolute inset-0 opacity-35" />
+        <div aria-hidden="true" className="absolute -right-10 -top-20 h-72 w-72 rounded-full bg-[#65A982]/15 blur-3xl" />
+        <div className="relative flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#A9CDB3]">A record of your food journey</p>
+            <h1 className="mt-2 font-display text-3xl font-medium sm:text-4xl">Your scan journal</h1>
+            <p className="mt-3 max-w-xl text-sm leading-6 text-white/65">
+              Revisit saved photos and estimates. Your history is private to your account.
+            </p>
+          </div>
+          <Button asChild className="relative h-11 shrink-0 rounded-full bg-white px-5 text-[#103D30] shadow-none hover:bg-[#DCEBDD]">
+            <Link href="/">
+              <ShieldCheck className="h-4 w-4" /> Scan a meal
+            </Link>
+          </Button>
+        </div>
+        <div className="relative mt-7 grid grid-cols-2 gap-3 border-t border-white/10 pt-5 sm:grid-cols-3">
+          {[
+            { label: "Saved scans", value: history.length, icon: History },
+            { label: "Food names", value: identifiedCount, icon: Sparkles },
+            { label: "Potential matches", value: flaggedCount, icon: AlertTriangle },
+          ].map(({ label, value, icon: Icon }) => (
+            <div key={label} className="flex items-center gap-3 rounded-xl bg-white/[0.05] px-3 py-3">
+              <Icon className="h-4 w-4 shrink-0 text-[#A9CDB3]" />
+              <div><p className="font-display text-xl font-semibold"><AnimatedCounter value={value} /></p><p className="text-[11px] text-white/50">{label}</p></div>
+            </div>
+          ))}
+        </div>
+      </motion.header>
+
+      <Card className="p-5 sm:p-6">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
           <div className="flex gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary">
@@ -169,12 +210,48 @@ export function HistoryPage() {
       </Card>
 
       <section>
-        <div className="mb-4 flex items-end justify-between gap-4">
+        <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p className="text-sm font-semibold text-primary">YOUR RECORDS</p>
-            <h2 className="mt-1 text-2xl font-semibold">Your scans</h2>
+            <p className="eyebrow">YOUR RECORDS</p>
+            <h2 className="mt-1 text-2xl font-semibold sm:text-3xl">Saved scans</h2>
           </div>
-          <span className="text-sm text-muted-foreground">{history.length} {history.length === 1 ? "scan" : "scans"}</span>
+          <div className="relative w-full sm:max-w-xs">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search foods or ingredients"
+              aria-label="Search scan history"
+              className="h-11 w-full rounded-full border border-[#A9CDB3]/35 bg-[#174C3C] pl-10 pr-10 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:border-[#65A982] focus:ring-4 focus:ring-primary/15"
+            />
+            {search && (
+              <button type="button" onClick={() => setSearch("")} aria-label="Clear history search" className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-secondary hover:text-foreground">
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+        <div className="mb-5 flex flex-wrap items-center gap-2">
+          <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><SlidersHorizontal className="h-3.5 w-3.5" />Filter</span>
+          {([
+            ["all", "All scans"],
+            ["matches", "Potential matches"],
+            ["identified", "Food identified"],
+          ] as const).map(([filter, label]) => (
+            <Button
+              key={filter}
+              type="button"
+              size="sm"
+              variant={activeFilter === filter ? "default" : "outline"}
+              aria-pressed={activeFilter === filter}
+              onClick={() => setActiveFilter(filter)}
+              className="h-9 rounded-full px-4"
+            >
+              {label}
+            </Button>
+          ))}
+          <span className="ml-auto text-xs text-muted-foreground">{filteredHistory.length} of {history.length}</span>
         </div>
         {history.length === 0 ? (
           <div className="rounded-2xl border border-border bg-card px-5 py-9 text-center sm:px-8">
@@ -189,9 +266,19 @@ export function HistoryPage() {
               <Link href="/">Start a scan</Link>
             </Button>
           </div>
+        ) : filteredHistory.length === 0 ? (
+          <div className="rounded-3xl border border-dashed border-border bg-[#174C3C]/55 px-5 py-12 text-center">
+            <History className="mx-auto h-8 w-8 text-primary/70" />
+            <h3 className="mt-4 text-lg font-semibold">No scans match those filters</h3>
+            <p className="mt-1 text-sm text-muted-foreground">Try a different search or show all scans.</p>
+            <Button variant="outline" className="mt-5 rounded-full" onClick={() => { setSearch(""); setActiveFilter("all"); }}>
+              Clear filters
+            </Button>
+          </div>
         ) : (
-          <div className="grid gap-5 md:grid-cols-2">
-            {history.map((scan) => {
+          <motion.div layout className="grid gap-5 md:grid-cols-2">
+            <AnimatePresence mode="popLayout">
+            {filteredHistory.map((scan, index) => {
               const scannedAt = scan.scannedAt ? new Date(scan.scannedAt) : null;
               const scannedLabel = scannedAt && !Number.isNaN(scannedAt.getTime())
                 ? format(scannedAt, "MMM d, yyyy · h:mm a")
@@ -207,7 +294,16 @@ export function HistoryPage() {
                 : scan.recommendation;
 
               return (
-                <Card key={scan.id} className="overflow-hidden rounded-2xl">
+                <motion.div
+                  key={scan.id}
+                  layout
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.97 }}
+                  transition={{ duration: 0.24, delay: index * 0.04 }}
+                  whileHover={{ y: -3 }}
+                >
+                <Card className="h-full overflow-hidden rounded-[1.5rem]">
                   {hasSavedPhoto ? (
                     <div className="relative h-52 bg-secondary">
                       <div className="absolute inset-0 flex items-center justify-center text-muted-foreground" aria-hidden="true">
@@ -302,9 +398,11 @@ export function HistoryPage() {
                     </p>
                   </div>
                 </Card>
+                </motion.div>
               );
             })}
-          </div>
+            </AnimatePresence>
+          </motion.div>
         )}
       </section>
 

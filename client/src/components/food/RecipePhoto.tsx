@@ -47,7 +47,7 @@ export function RecipePhoto({ name, ingredients, className = "" }: RecipePhotoPr
   const photo = getRecipePhoto(name, ingredients);
 
   return (
-    <div className={`relative isolate overflow-hidden bg-secondary ${className}`}>
+    <div className={`group relative isolate overflow-hidden bg-secondary ${className}`}>
       <div className="absolute inset-0 flex items-center justify-center text-muted-foreground" aria-hidden="true">
         <ImageOff className="h-6 w-6" />
       </div>
@@ -55,13 +55,13 @@ export function RecipePhoto({ name, ingredients, className = "" }: RecipePhotoPr
         src={photo.src}
         alt={photo.alt}
         loading="lazy"
-        className="absolute inset-0 h-full w-full object-cover"
+        className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
         onError={(event) => {
           event.currentTarget.style.display = "none";
         }}
       />
-      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent px-3 pb-3 pt-8">
-        <span className="rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-medium text-white">
+      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 to-transparent px-3 pb-3 pt-10">
+        <span className="rounded-full border border-white/15 bg-black/35 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-md">
           Illustrative photo · {photo.label}
         </span>
       </div>

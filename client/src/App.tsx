@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import { useAuth } from "@/hooks/use-auth";
 import { AppLayout } from "@/components/layout/AppLayout";
+import { MotionConfig } from "framer-motion";
 
 // Pages
 import { LandingPage } from "@/pages/LandingPage";
@@ -74,7 +75,9 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <Router />
+        <MotionConfig reducedMotion="user">
+          <Router />
+        </MotionConfig>
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>
