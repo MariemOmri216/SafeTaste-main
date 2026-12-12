@@ -74,6 +74,11 @@ does not require a separate PostgreSQL server. The `DATABASE_URL` in `.env`
 is used by database tooling and production, not by the PGlite development
 launcher.
 
+The Neon CLI link stores credentials in the Git-ignored `.env.local`. The
+`npm run db:push`, `npm run start`, and `npm run dev:server` commands load both
+`.env` and `.env.local`, with `.env.local` taking precedence. `npm run dev`
+continues to use PGlite for local development.
+
 Start the full local development stack:
 
 ```powershell

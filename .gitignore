@@ -14,3 +14,4 @@ secrets/
 server/public
 vite.config.ts.*
 *.tar.gz
+.neon
